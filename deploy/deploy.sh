@@ -23,9 +23,10 @@ HEALTH_URL="${BASE_URL%/}/api/health"
 PREVIOUS="$(cat current_tag 2>/dev/null || true)"
 
 health_ok() {
-    local attempt
+    local attempt status
     for attempt in $(seq 1 30); do
-        if curl -fsS --max-time 5 ${CURL_CA_FILE:+--cacert "$CURL_CA_FILE"} "$HEALTH_URL" > /dev/null; then
+        if status="$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 5 \
+            ${CURL_CA_FILE:+--cacert "$CURL_CA_FILE"} "$HEALTH_URL")" && [ "$status" = 200 ]; then
             return 0
         fi
         sleep 2
@@ -64,9 +65,8 @@ log "checking the nginx config of the new web image (nginx -t)"
 APP_TAG="$TAG" ./compose.sh run --rm --no-deps -T web nginx -t
 
 migrate "$TAG"
-start "$TAG"
 
-if health_ok; then
+if start "$TAG" && health_ok; then
     echo "$TAG" > current_tag
     if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$TAG" ]; then
         echo "$PREVIOUS" > previous_tag
@@ -75,13 +75,12 @@ if health_ok; then
     exit 0
 fi
 
-log "FAILED: $HEALTH_URL did not answer 200 within 60 s with $TAG"
+log "FAILED: could not start $TAG or verify its public health"
 APP_TAG="$TAG" ./compose.sh logs --tail 30 api web || true
 
 if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$TAG" ]; then
     log "rolling back to $PREVIOUS"
-    start "$PREVIOUS"
-    if health_ok; then
+    if start "$PREVIOUS" && health_ok; then
         log "rolled back: $PREVIOUS is live and healthy"
     else
         log "the rollback is ALSO unhealthy: manual action needed (see the runbook)"
