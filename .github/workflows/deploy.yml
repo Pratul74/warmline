@@ -1,0 +1,106 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm_rollback:
+        description: Restore the previous production image pair
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: warmline-production
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/tests.yml
+
+  frontend:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/frontend.yml
+
+  publish:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build and publish the image pair
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_PUSH_TOKEN: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+        run: |
+          : "${DOCKERHUB_USERNAME:?missing Docker Hub username}"
+          : "${DOCKERHUB_PUSH_TOKEN:?missing Docker Hub push token}"
+          if [[ ! "$PUBLIC_SITE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]]; then
+            echo "Set the PUBLIC_SITE_URL repository variable to the public HTTPS origin." >&2
+            exit 1
+          fi
+          registry="docker.io/$DOCKERHUB_USERNAME/warmline"
+          api_image="$registry:api-$GITHUB_SHA"
+          web_image="$registry:web-$GITHUB_SHA"
+
+          docker build --tag "$api_image" .
+          docker build --file deploy/web.Dockerfile \
+            --build-arg "VITE_SITE_URL=$PUBLIC_SITE_URL" --tag "$web_image" .
+
+          printf '%s\n' "$DOCKERHUB_PUSH_TOKEN" |
+            docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          docker push "$api_image"
+          docker push "$web_image"
+
+  release:
+    needs: publish
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+        ((github.event_name == 'push' && needs.publish.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.confirm_rollback)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Run the restricted release command
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+        run: |
+          : "${DEPLOY_HOST:?missing deploy host}"
+          : "${DEPLOY_USER:?missing deploy user}"
+          : "${DEPLOY_KNOWN_HOSTS:?missing pinned SSH host key}"
+          : "${DEPLOY_SSH_PRIVATE_KEY:?missing deploy private key}"
+          : "${DOCKERHUB_READ_TOKEN:?missing Docker Hub read token}"
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          request="deploy $GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            request="rollback"
+          fi
+          printf '%s\n' "$request" "$DOCKERHUB_READ_TOKEN" |
+            ssh -F /dev/null -T -i "$ssh_dir/key" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o GlobalKnownHostsFile=/dev/null -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+              -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+              -- "$DEPLOY_USER@$DEPLOY_HOST" warmline-release
