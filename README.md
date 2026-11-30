@@ -202,10 +202,11 @@ All settings come from environment variables (or `.env`). See `.env.example`.
 
 ## Not built yet
 
-- No deployment: the frontend and backend run only locally, and the frontend is not in Docker Compose. No dashboard or endpoint for the request logs, no owner page for leads or bookings, and no live evaluation set.
+- No dashboard or endpoint for the request logs, no owner page for leads or bookings, and no live evaluation set.
 
 ## Known limitations
 
+- Deployment is on one EC2 instance. Replacing the API container can briefly return HTTP 502. Rollback restores the previous image pair and requires backward-compatible database migrations. The GitHub Actions release path still needs a live EC2 verification.
 - FAQ upload: the whole request must be at most 1 MB (checked from `Content-Length` before the
   form is read, because larger uploads would be written to a temporary file), so a file just
   under 1 MB plus the multipart wrapper is refused; requests without `Content-Length` get 411.
