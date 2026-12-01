@@ -171,8 +171,9 @@ uv run pytest -q
 - **303 tests** run against a real Postgres database, with a fake model and a fake embedder. They cover the LLM wrapper (with a fake SDK client), the agent loop, all seven tools, the confirmation flow, booking (including a two-connection double-booking test), request cost and latency logging, the audit log, the error responses, owner registration, login and tokens (including expired, tampered, wrong-key and `alg: none` tokens), isolation between accounts (one account cannot see or change another's leads, FAQ entries, slots or integrations), integration management (create, list, update, disable, rotate, refusals, a real commit), the public chat path (unknown, rotated and disabled links, tokens that only work on their own link, hashed storage, the link's owner deciding the FAQ), the per-link rate limit (exact limit, window reset, separate links, failed calls still counted, Retry-After, and twelve simultaneous requests counted exactly), the `/chat` API (owner-only, including the step limit and a crashing tool, end to end), and the FAQ CSV upload (BOM, odd headers, multi-line cells, blank rows, missing header, empty and over-long cells, in-file duplicates, non-UTF-8, the row and size limits checked before the form is read, all-or-nothing, idempotent re-upload, updates without duplicates, embedding in batches and embedding failure saving nothing, pagination, and one business never touching or seeing another's entries), and CORS (only the configured origins, allowed methods, no credentials, `Retry-After` exposed, origin setting validation).
 - **17 evals** (`tests/test_evals.py`) are customer-level scenarios run through the real chat service: FAQ hit, FAQ miss, lead captured (with confirmation), lead over several messages, bad arguments then fixed, retry give-up, unknown tool rejected, embedding outage, availability lookup, confirmation in the same turn refused, customer declines, details corrected before confirming, booking confirmed, booking proposed again on "yes" then confirmed, book then cancel, another business's FAQ and slot staying hidden, and a lead captured through a public link landing with the link's owner. Each checks the audit-log rows, the reply and the database.
 - **What the evals do not prove:** the model in them is scripted, so they test how this code handles each model behaviour, not whether Gemini chooses tools well. They don't test the system prompt or the 0.70 similarity threshold. There is no live evaluation against the real model.
-- **CI:** `.github/workflows/tests.yml` runs on every push and on pull requests to `main`, with a pgvector Postgres service container and placeholder settings (the Gemini key is a dummy, because no test calls the API). It first applies every migration to a separate empty database and runs `alembic check`, which fails if a model changed without a migration, then runs `uv run pytest -q`.
-- **Frontend CI:** `.github/workflows/frontend.yml` runs when `frontend/` changes: `npm ci`, lint, the Prettier check, `npm test` (48 tests) and a production build.
+- **CI** — `.github/workflows/tests.yml` runs on pushes to branches other than `main` and on pull requests to `main`. It applies all migrations to an empty pgvector database, checks them with Alembic, and runs `uv run pytest -q` with a dummy Gemini key.
+- **Frontend CI** — `.github/workflows/frontend.yml` checks frontend changes on pushes to branches other than `main` and on pull requests to `main`. It runs `npm ci`, lint, the Prettier check, `npm test` (48 tests), and a production build.
+- Pushes to `main` run both workflows through the deployment pipeline.
 
 ## Configuration
 
@@ -200,13 +201,29 @@ All settings come from environment variables (or `.env`). See `.env.example`.
 | `PUBLIC_CHAT_RATE_WINDOW_SECONDS` | Length of the rate limit window in seconds (default 60). |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API, e.g. `http://localhost:5173` (scheme and host only, no path or wildcard). Empty (the default) = CORS off. |
 
+## Deployment
+
+Warmline runs on a single EC2 instance using Docker Compose. nginx serves the React app over HTTPS and forwards `/api/` to FastAPI on the same origin. Certbot manages the Let's Encrypt certificate. PostgreSQL with pgvector runs on the internal Docker network and stores its data in a named volume. [Production Compose file](deploy/docker-compose.prod.yml)
+
+- **Release** — Deploy to EC2 runs the backend and frontend checks on pushes to `main`. It publishes the API and web images to a private Docker Hub repository under the same commit SHA. On EC2, the release script validates nginx, runs database migrations as a separate step, and checks public HTTPS health before recording the active release. [Deployment workflow](.github/workflows/deploy.yml) · [Release script](deploy/deploy.sh)
+- **Rollback** — If the new stack fails to start or pass its health check, the release script tries the previous image pair. To roll back manually, run **Deploy to EC2** on `main` with **Restore the previous production image pair** selected. Both rollback paths have been exercised on EC2.
+- **Backup** — A daily job at 02:00 UTC backs up PostgreSQL to private S3 storage with 30-day retention. The restore script loads an archive into a new database. A scratch restore and a separate database container recreation both passed on EC2. [Backup script](deploy/backup.sh) · [Restore script](deploy/restore.sh)
+
+Set the workflow's `PUBLIC_SITE_URL` and the server's `PUBLIC_CHAT_BASE_URL` to the same public HTTPS origin. [Ubuntu setup script](deploy/setup-server.sh) · [Production settings template](deploy/.env.production.example)
+
+To check the deployed app, replace `your-domain.example` with its hostname. A healthy response is `{"status":"ok","database":"connected"}`.
+
+```bash
+curl -fsS --max-time 10 https://your-domain.example/api/health
+```
+
 ## Not built yet
 
 - No dashboard or endpoint for the request logs, no owner page for leads or bookings, and no live evaluation set.
 
 ## Known limitations
 
-- Deployment is on one EC2 instance. Replacing the API container can briefly return HTTP 502. Rollback restores the previous image pair and requires backward-compatible database migrations. The GitHub Actions release path still needs a live EC2 verification.
+- Replacing the API container on the single EC2 instance can briefly return HTTP 502. Image rollback leaves the database schema at its current revision, so migrations must remain backward-compatible. Operator-managed host files such as the Compose configuration and scripts are updated separately from the image release.
 - FAQ upload: the whole request must be at most 1 MB (checked from `Content-Length` before the
   form is read, because larger uploads would be written to a temporary file), so a file just
   under 1 MB plus the multipart wrapper is refused; requests without `Content-Length` get 411.
@@ -223,8 +240,8 @@ All settings come from environment variables (or `.env`). See `.env.example`.
 - Frontend: see the "Known limitations" section of `frontend/README.md`. In short: no
   type checking (plain JavaScript, by choice), the owner token sits in `localStorage`
   (an `httpOnly` cookie would need backend changes), no refresh token, a reload of the
-  hosted chat starts a new conversation, the agent does not know the business's name
-  (backend prompt), and production hosting is not decided.
+  hosted chat starts a new conversation, and the agent does not know the business's name
+  (backend prompt).
 - Public chat rate limit: the limit is per link, for all visitors together; there is no
   per-visitor or per-IP limit. It caps the owner's cost, but one visitor or bot can use up a
   link's whole quota and block real customers until the window ends. A fixed window also
@@ -330,10 +347,7 @@ All settings come from environment variables (or `.env`). See `.env.example`.
 - The embedding size (1536) is a constant in `app/core/config.py`, not a
   setting, because it is part of the database schema. Changing it needs a
   code change, a migration and re-embedding every FAQ entry.
-- The Docker container runs database migrations every time it starts. That
-  is fine for one container; with several copies they should run once as a
-  separate task. The API container receives the whole `.env`, including
-  settings it does not need (such as `TEST_DB_URL` and `POSTGRES_PASSWORD`).
+- The local Compose API container runs migrations at startup. Compose passes the full `.env` to the API container, including `POSTGRES_PASSWORD` and, when present, `TEST_DB_URL`. The app uses `DB_URL` for its database connection.
 - The evals and tests use a scripted model, so real Gemini behaviour (which
   tool it picks, whether it follows the system prompt) is only checked by
   hand with live runs.
