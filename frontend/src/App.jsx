@@ -12,6 +12,7 @@ const LandingPage = lazy(() => import("@/pages/LandingPage"));
 const LoginPage = lazy(() => import("@/pages/LoginPage"));
 const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
 const VerifySignupPage = lazy(() => import("@/pages/VerifySignupPage"));
+const GoogleSigninPage = lazy(() => import("@/pages/GoogleSigninPage"));
 const IntegrationsPage = lazy(() => import("@/pages/IntegrationsPage"));
 const FaqPage = lazy(() => import("@/pages/FaqPage"));
 const ChatPage = lazy(() => import("@/pages/ChatPage"));
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/register/verify" element={<VerifySignupPage />} />
+        <Route path="/auth/google" element={<GoogleSigninPage />} />
         <Route path="/c/:publicId" element={<ChatPage />} />
 
         <Route element={<RequireAuth />}>
