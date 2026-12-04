@@ -62,6 +62,7 @@ class Account(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     pre_verification_signup: Mapped[bool] = mapped_column(server_default=text("false"))
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     business_name: Mapped[str] = mapped_column(String(200), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -87,6 +88,23 @@ class SignupRateLimit(Base):
     key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     count: Mapped[int]
+
+
+class GoogleAuthFlow(Base):
+    __tablename__ = "google_auth_flows"
+
+    browser_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    state_hash: Mapped[str | None] = mapped_column(String(64))
+    nonce: Mapped[str | None] = mapped_column(String(43))
+    verifier: Mapped[str | None] = mapped_column(String(43))
+    google_sub: Mapped[str | None] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(320))
+    mailbox_verified: Mapped[bool] = mapped_column(server_default=text("false"))
+    email_code_hash: Mapped[str | None] = mapped_column(String(64))
+    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 
 class Integration(Base):
 
