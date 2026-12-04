@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import count
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +13,10 @@ SLOT_LENGTH = timedelta(hours=1)
 
 
 async def new_account(session: AsyncSession, *, business_name: str = "Fake Bike Shop") -> Account:
-    account = Account(email=f"owner{next(_numbers)}@example.test", business_name=business_name)
+    account = Account(
+        email=f"owner{next(_numbers)}@example.test", business_name=business_name,
+        email_verified_at=datetime.now(UTC),
+    )
     session.add(account)
     await session.flush()
     return account
