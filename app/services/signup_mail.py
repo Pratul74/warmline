@@ -10,6 +10,14 @@ SMTP_TIMEOUT_SECONDS = 5
 
 
 def send_signup_email(email: str, token: str) -> None:
+    _send_verification_email(email, token, "/register/verify", "set your password and finish signup")
+
+
+def send_google_verification_email(email: str, token: str) -> None:
+    _send_verification_email(email, token, "/auth/google", "verify your email for Google sign-in")
+
+
+def _send_verification_email(email: str, token: str, path: str, action: str) -> None:
     settings = get_settings()
     password = settings.signup_smtp_password.get_secret_value()
     security = settings.signup_smtp_security
@@ -20,13 +28,13 @@ def send_signup_email(email: str, token: str) -> None:
         return
 
     try:
-        link = f"{settings.public_chat_base_url}/register/verify#{token}"
+        link = f"{settings.public_chat_base_url}{path}#{token}"
         message = EmailMessage()
         message["From"] = settings.signup_mail_from
         message["To"] = email
-        message["Subject"] = "Finish creating your Warmline account"
+        message["Subject"] = "Verify your email for Warmline"
         message.set_content(
-            f"Open this link to set your password and finish signup:\n\n{link}\n\n"
+            f"Open this link to {action}:\n\n{link}\n\n"
             f"The link expires in {settings.signup_token_minutes} minutes. "
             "If you didn't request it, you can ignore this email."
         )
