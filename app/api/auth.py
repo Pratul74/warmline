@@ -147,6 +147,10 @@ async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return owner_session(account)
+
+
+def owner_session(account: Account) -> TokenResponse:
     return TokenResponse(
         access_token=create_access_token(account.id),
         expires_in=get_settings().access_token_expire_minutes * 60,
