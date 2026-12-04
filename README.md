@@ -71,7 +71,7 @@ POST /public/c/{public_id}/messages {message, conversation_token?}   (no login)
 - **Slots are named by date and time, not id.** `book_slot` and `cancel_booking` take the slot's local date and start time, because the conversation history keeps only text and the model no longer has slot ids from an earlier turn.
 - **Audit log in the same transaction.** Each tool call is stored with its arguments, status (`ok`, `validation_error`, `rejected`, `error`), result or error, and duration. It is saved together with the messages, so the log never disagrees with the data.
 - **Cost and latency per request.** Every chat request (owner `/chat` and public link messages) writes one `request_logs` row: status (`ok`, `rate_limited`, `model_error`), model, steps, input and output tokens, latency and cost. Cost uses `Decimal` and the configured per-1M-token prices. The row shares its `request_id` with the request's `tool_calls` rows. A successful request is logged in the same transaction as its messages; a failed one is logged after the rollback, in its own transaction (with no conversation if the conversation was new). Each request also writes one INFO line to the server log.
-- **Owner accounts with password login.** A business owner registers with email, password and business name (`POST /auth/register`) and logs in (`POST /auth/login`) to get a JWT access token. Passwords are stored as Argon2id hashes, hashed in a worker thread so the event loop keeps serving. Tokens are signed with `SECRET_KEY` (HS256, at least 32 characters, checked at startup) and expire after `ACCESS_TOKEN_EXPIRE_MINUTES`; the server only accepts its own algorithm. A wrong password and an unknown email get the same answer, and an unknown email still runs a password check so timing does not reveal which emails have accounts. `POST /chat` is owner-only: each conversation belongs to one account, and another account's conversation id gets the same 404 as a missing one. End customers do not log in: they chat through an integration link (see below).
+- **Owner accounts with password login.** A business owner requests a signup link with `POST /auth/register`. They open the email and use the form to set their password and business name. `POST /auth/register/complete` consumes the single-use link and creates the account in one database transaction. `POST /auth/login` issues the usual signed JWT. Passwords are hashed with Argon2id in a worker thread. Owner data stays tied to the existing account ID. End customers reach chat through an integration link.
 - **Integrations (chat links).** An owner creates integrations with `POST /integrations` (a name and an optional greeting) and manages them with `GET /integrations`, `GET`/`PATCH /integrations/{id}` and `POST /integrations/{id}/rotate`. Each integration has a random `public_id` (`secrets.token_urlsafe(16)`, 128 bits): it goes in the link, is not a secret, and cannot be guessed from another one. The link is `PUBLIC_CHAT_BASE_URL/c/<public_id>`. Disabling (`PATCH` with `enabled: false`) keeps the row and its history; rotating gives the same integration a new `public_id`, so the old link stops working. There is no delete. The owner API uses the stable internal id, because `public_id` changes on rotation; another account's integration gets the same 404 as a missing one.
 - **Public chat through a link (no login).** `GET /public/c/{public_id}` returns the integration's name, greeting and business name; `POST /public/c/{public_id}/messages` sends a visitor's message. The owner is found only by looking the `public_id` up in the `integrations` table, never from anything the visitor sends (extra fields such as `account_id` are refused). Unknown and rotated links answer 404, disabled links 403. The first message returns a `conversation_token` (`secrets.token_urlsafe(32)`), which the visitor sends with later messages. Only its SHA-256 hash is stored, and it only works on the link it was issued for. The response never contains internal ids. These are the API routes; the page at the link (`PUBLIC_CHAT_BASE_URL/c/<public_id>`) is built in Phase 4.
 - **FAQ bulk upload (CSV).** An owner uploads a CSV with the columns `question` and `answer` to `POST /faq/upload` (multipart field `file`). The owner comes only from the login token, never from the file. The upload is **all or nothing**: the file is checked first (at most 1 MB, at most 500 rows, UTF-8 with or without a BOM, headers matched ignoring case and spaces, question up to 500 and answer up to 2,000 characters, no repeated question ignoring case). If anything is wrong, nothing is saved and a 422 lists every problem with its spreadsheet row number (the header is row 1; fully blank rows are skipped). Questions are unique per account, ignoring case and outer spaces (a unique index on `(account_id, lower(btrim(question)))`), and the save is one upsert in one transaction, so uploading the same file again changes nothing (`{"inserted": 0, "updated": 0, "unchanged": N}`) and a new answer for an existing question updates it. Only new and changed entries are embedded, in batches of 50, **before** anything is written, so if Gemini fails the upload returns 429/503 and the database is unchanged. `GET /faq?page=&page_size=` lists the owner's entries (at most 100 per page); `GET /faq/template.csv` downloads a sample file and needs no login. Uploaded entries are found by `search_faq` like seeded ones.
@@ -91,15 +91,24 @@ uv run alembic upgrade head          # create the tables
 uv run uvicorn app.main:app --reload
 ```
 
-Try it (`/chat` needs an owner token, so register and log in first). FAQ
-entries and slots belong to one account, so seed them for the account you
-registered, using the `id` from the register response:
+To try signup locally, start the Compose stack with Mailpit.
+
+```bash
+docker compose --profile mailpit up -d --build
+```
+
+Start Vite with `npm run dev` in `frontend/`. Enter a fake address such as
+`owner@example.test` at `http://localhost:5173/register`, open the link in
+the [local Mailpit inbox](http://localhost:8025), and finish signup.
+In your local `.env`, set `PUBLIC_CHAT_BASE_URL=http://localhost:5173`
+and copy the Mailpit settings from `.env.example`. A host-run API uses
+`SIGNUP_SMTP_HOST=127.0.0.1` with Mailpit's host port 1025.
+Use the account ID from `GET /auth/me` (with the bearer token from login)
+when seeding FAQ entries and slots.
 
 ```bash
 curl localhost:8000/health
-curl -X POST localhost:8000/auth/register -H "Content-Type: application/json" \
-     -d '{"email": "owner@example.test", "password": "a long fake password", "business_name": "Fake Bikes"}'
-ACCOUNT_ID=...   # the id from the register response
+ACCOUNT_ID=...   # the id from GET /auth/me
 uv run python -m scripts.seed_faq --account-id $ACCOUNT_ID    # 8 fake FAQ entries (one embedding API call)
 uv run python -m scripts.seed_slots --account-id $ACCOUNT_ID  # fake slots, Mon-Sat 10:00/13:00/16:00, next 14 days
 curl -X POST localhost:8000/auth/login -H "Content-Type: application/json" \
@@ -285,15 +294,13 @@ curl -fsS --max-time 10 https://your-domain.example/api/health
   `POST /chat`, which checks that the conversation belongs to the caller's
   account. The public routes never return them; visitors get a random
   conversation token instead.
-- Owner accounts: there is no rate limit on `/auth/login` or
-  `/auth/register` (password guessing and sign-up spam are possible), no
-  email verification, no password reset and no logout. A token stays valid
-  until it expires, even after the account changes (there is no revocation
-  list). `/auth/register` answers 409 for an email that is taken, which
-  tells a caller that the email has an account. Tokens last 30 minutes, so
-  they do not suit long-running server-to-server API use (that would need
-  API keys). Conversations created before accounts existed belong to a
-  "Legacy (pre-Phase 3)" account that has no password and cannot log in.
+- Owner accounts: existing password owners retain access from before email verification.
+  Login has no rate limit or password reset. Owner JWTs expire normally, with no
+  server-side revocation. Signup mail uses an in-process background task. If the
+  process stops before delivery, the owner can request a new link. Address and IP
+  rate-limit buckets retain one row per key until removed by maintenance.
+  Image rollback to a release that predates verification requires closing public
+  signup at ingress. The original passwordless legacy account cannot sign in.
 - Leads, FAQ entries and slots belong to one account. Every query filters
   by the account of the conversation's owner; the model never sends an
   account id, so a customer cannot ask for another business's data. The
