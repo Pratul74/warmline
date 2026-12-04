@@ -43,10 +43,14 @@ def _clean_registration(email: str, password: str, business_name: str) -> tuple[
         raise InvalidAccountError(
             f"password must be {MIN_PASSWORD_LENGTH} to {MAX_PASSWORD_LENGTH} characters"
         )
+    return canonical_email, clean_business_name(business_name)
+
+
+def clean_business_name(business_name: str) -> str:
     clean_name = business_name.strip()
     if not clean_name or len(clean_name) > MAX_BUSINESS_NAME_LENGTH:
         raise InvalidAccountError(f"business name must be 1 to {MAX_BUSINESS_NAME_LENGTH} characters")
-    return canonical_email, clean_name
+    return clean_name
 
 
 async def register_account(
