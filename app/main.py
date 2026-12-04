@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.faq import router as faq_router
+from app.api.google_auth import router as google_auth_router
 from app.api.integrations import router as integrations_router
 from app.api.public_chat import router as public_chat_router
 from app.core.config import get_settings
@@ -24,19 +25,20 @@ app = FastAPI(
 )
 
 
-def configure_cors(app: FastAPI, origins: list[str]) -> None:
+def configure_cors(app: FastAPI, origins: list[str], *, google_signin: bool = False) -> None:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST", "PATCH"],
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["Retry-After"],
-        allow_credentials=False,
+        allow_credentials=google_signin,
     )
 
 
-configure_cors(app, get_settings().cors_origins)
+configure_cors(app, get_settings().cors_origins, google_signin=get_settings().google_signin_enabled)
 app.include_router(auth_router)
+app.include_router(google_auth_router)
 app.include_router(chat_router)
 app.include_router(faq_router)
 app.include_router(integrations_router)
