@@ -81,7 +81,10 @@ export function AuthProvider({ children }) {
   // Throws an ApiError on failure (shown by the login form). Saves the session only after
   // "who am I" succeeded, so a half-finished login leaves nothing behind.
   async function login(email, password) {
-    const result = await loginRequest({ email, password });
+    await acceptSession(await loginRequest({ email, password }));
+  }
+
+  async function acceptSession(result) {
     const newSession = {
       token: result.access_token,
       expiresAt: Date.now() + result.expires_in * 1000,
@@ -93,7 +96,7 @@ export function AuthProvider({ children }) {
     setSession(newSession);
   }
 
-  const value = { token, account, checkError, retryCheck, notice, login, logout };
+  const value = { token, account, checkError, retryCheck, notice, login, logout, acceptSession };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
