@@ -11,7 +11,7 @@ export function CallToAction() {
           Create an account, upload your FAQ and share the link. It takes a few minutes.
         </p>
         <Button size="lg" className="mt-8" asChild>
-          <Link to="/register">Get started</Link>
+          <Link to="/register">Create an account</Link>
         </Button>
       </div>
     </section>
