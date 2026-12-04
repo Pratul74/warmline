@@ -19,7 +19,13 @@ class ChatResponse(BaseModel):
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     email: Annotated[str, StringConstraints(max_length=320)]
+
+
+class FinishSignupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
     password: Annotated[str, StringConstraints(max_length=128)]
     business_name: Annotated[str, StringConstraints(max_length=200)]
 
