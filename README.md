@@ -106,6 +106,33 @@ and copy the Mailpit settings from `.env.example`. A host-run API uses
 Use the account ID from `GET /auth/me` (with the bearer token from login)
 when seeding FAQ entries and slots.
 
+### Sign in with Google
+
+Create a **Web application** OAuth client in Google Auth Platform. For local testing,
+add an approved test Google account to the consent-screen audience and register the
+exact backend callback. Use `localhost` for both development origins. In production,
+nginx forwards the callback under `/api`.
+
+| Setting | Local | Production |
+| --- | --- | --- |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:8000/auth/google/callback` | `https://<your-domain>/api/auth/google/callback` |
+| `PUBLIC_CHAT_BASE_URL` | `http://localhost:5173` | `https://<your-domain>` |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Unneeded for the same-origin deployment |
+
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the backend environment only.
+Use separate clients for local and production. The Google button sends the browser
+to Google for authentication. The API validates the returned identity and issues
+the existing Warmline session. Warmline serves the button image locally, so it can
+keep its existing Content Security Policy.
+
+A new owner enters a business name. If Google cannot vouch for the current mailbox
+owner, Warmline emails a verification link that must be opened in the browser where
+the flow started. A matching account requires its existing Warmline session and an
+explicit **Link Google** click. Repeat sign-ins use the Google subject ID and keep the
+same Warmline account. See [Google's OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect).
+
+The following API example uses the password account created in the Mailpit setup.
+
 ```bash
 curl localhost:8000/health
 ACCOUNT_ID=...   # the id from GET /auth/me
@@ -177,7 +204,7 @@ docker compose exec db psql -U warmline -d warmline -c "CREATE DATABASE warmline
 uv run pytest -q
 ```
 
-- **303 tests** run against a real Postgres database, with a fake model and a fake embedder. They cover the LLM wrapper (with a fake SDK client), the agent loop, all seven tools, the confirmation flow, booking (including a two-connection double-booking test), request cost and latency logging, the audit log, the error responses, owner registration, login and tokens (including expired, tampered, wrong-key and `alg: none` tokens), isolation between accounts (one account cannot see or change another's leads, FAQ entries, slots or integrations), integration management (create, list, update, disable, rotate, refusals, a real commit), the public chat path (unknown, rotated and disabled links, tokens that only work on their own link, hashed storage, the link's owner deciding the FAQ), the per-link rate limit (exact limit, window reset, separate links, failed calls still counted, Retry-After, and twelve simultaneous requests counted exactly), the `/chat` API (owner-only, including the step limit and a crashing tool, end to end), and the FAQ CSV upload (BOM, odd headers, multi-line cells, blank rows, missing header, empty and over-long cells, in-file duplicates, non-UTF-8, the row and size limits checked before the form is read, all-or-nothing, idempotent re-upload, updates without duplicates, embedding in batches and embedding failure saving nothing, pagination, and one business never touching or seeing another's entries), and CORS (only the configured origins, allowed methods, no credentials, `Retry-After` exposed, origin setting validation).
+- **Backend tests** run against a real Postgres database, with a fake model and a fake embedder. They cover the LLM wrapper (with a fake SDK client), the agent loop, all seven tools, the confirmation flow, booking (including a two-connection double-booking test), request cost and latency logging, the audit log, the error responses, owner registration, login and tokens (including expired, tampered, wrong-key and `alg: none` tokens), isolation between accounts (one account cannot see or change another's leads, FAQ entries, slots or integrations), integration management (create, list, update, disable, rotate, refusals, a real commit), the public chat path (unknown, rotated and disabled links, tokens that only work on their own link, hashed storage, the link's owner deciding the FAQ), the per-link rate limit (exact limit, window reset, separate links, failed calls still counted, Retry-After, and twelve simultaneous requests counted exactly), the `/chat` API (owner-only, including the step limit and a crashing tool, end to end), and the FAQ CSV upload (BOM, odd headers, multi-line cells, blank rows, missing header, empty and over-long cells, in-file duplicates, non-UTF-8, the row and size limits checked before the form is read, all-or-nothing, idempotent re-upload, updates without duplicates, embedding in batches and embedding failure saving nothing, pagination, and one business never touching or seeing another's entries), and CORS (only the configured origins, allowed methods, credential mode and origin validation). Google sign-in tests also cover token validation, mailbox proof, explicit linking, and concurrent signup and linking.
 - **17 evals** (`tests/test_evals.py`) are customer-level scenarios run through the real chat service: FAQ hit, FAQ miss, lead captured (with confirmation), lead over several messages, bad arguments then fixed, retry give-up, unknown tool rejected, embedding outage, availability lookup, confirmation in the same turn refused, customer declines, details corrected before confirming, booking confirmed, booking proposed again on "yes" then confirmed, book then cancel, another business's FAQ and slot staying hidden, and a lead captured through a public link landing with the link's owner. Each checks the audit-log rows, the reply and the database.
 - **What the evals do not prove:** the model in them is scripted, so they test how this code handles each model behaviour, not whether Gemini chooses tools well. They don't test the system prompt or the 0.70 similarity threshold. There is no live evaluation against the real model.
 - **CI** — `.github/workflows/tests.yml` runs on pushes to branches other than `main` and on pull requests to `main`. It applies all migrations to an empty pgvector database, checks them with Alembic, and runs `uv run pytest -q` with a dummy Gemini key.
@@ -301,6 +328,10 @@ curl -fsS --max-time 10 https://your-domain.example/api/health
   rate-limit buckets retain one row per key until removed by maintenance.
   Image rollback to a release that predates verification requires closing public
   signup at ingress. The original passwordless legacy account cannot sign in.
+- Google-only owners need Google to start a new session. An image rollback to a
+  release that predates Google sign-in removes that entry point while the old
+  images serve traffic. Google email verification links must be opened in the
+  same browser where the sign-in began. Automated checks use fake Google identities.
 - Leads, FAQ entries and slots belong to one account. Every query filters
   by the account of the conversation's owner; the model never sends an
   account id, so a customer cannot ask for another business's data. The
