@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 EMBEDDING_DIM = 1536
@@ -48,6 +49,32 @@ class Settings(BaseSettings):
     signup_requests_per_email: int = Field(default=3, ge=1)
     signup_requests_per_ip: int = Field(default=20, ge=1)
     signup_rate_window_seconds: int = Field(default=900, ge=1, le=86400)
+
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    google_redirect_uri: str = ""
+
+    @field_validator("google_redirect_uri")
+    @classmethod
+    def _google_callback(cls, value: str) -> str:
+        if not value:
+            return value
+        url = urlsplit(value)
+        local = url.scheme == "http" and url.hostname == "localhost"
+        if (
+            (url.scheme != "https" and not local) or not url.hostname
+            or url.username or url.password or url.query or url.fragment
+            or url.path not in ("/auth/google/callback", "/api/auth/google/callback")
+        ):
+            raise ValueError("GOOGLE_REDIRECT_URI must be an exact HTTPS or localhost Google callback URL")
+        return value
+
+    @property
+    def google_signin_enabled(self) -> bool:
+        return bool(
+            self.google_client_id and self.google_client_secret.get_secret_value() and self.google_redirect_uri
+            and (self.app_env != "production" or self.google_redirect_uri.startswith("https://"))
+        )
 
     cors_allowed_origins: str = ""
 
