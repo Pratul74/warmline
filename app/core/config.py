@@ -38,6 +38,16 @@ class Settings(BaseSettings):
 
     public_chat_base_url: str = "http://localhost:8000"
 
+    signup_smtp_host: str = ""
+    signup_smtp_port: int = Field(default=465, ge=1, le=65535)
+    signup_smtp_security: Literal["tls", "starttls", "plain"] = "tls"
+    signup_smtp_username: str = ""
+    signup_smtp_password: SecretStr = SecretStr("")
+    signup_mail_from: str = "signup@warmline.test"
+    signup_token_minutes: int = Field(default=20, ge=1, le=60)
+    signup_requests_per_email: int = Field(default=3, ge=1)
+    signup_requests_per_ip: int = Field(default=20, ge=1)
+    signup_rate_window_seconds: int = Field(default=900, ge=1, le=86400)
 
     cors_allowed_origins: str = ""
 
