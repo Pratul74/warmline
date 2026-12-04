@@ -259,6 +259,11 @@ curl -fsS --max-time 10 https://your-domain.example/api/health
 
 ## Known limitations
 
+- PDF FAQ import is disabled by default. The dashboard flow was verified locally with
+  synthetic PDFs and fake Gemini responses. It supports selectable text, up to 1 MiB and
+  20 pages. Review the exact text before generation, then edit and publish the suggested
+  FAQs. Existing answers are preserved. Drafts live in the open browser page. Real uploads,
+  production proxy handling, and live provider timings remain unverified.
 - Replacing the API container on the single EC2 instance can briefly return HTTP 502. Image rollback leaves the database schema at its current revision, so migrations must remain backward-compatible. Operator-managed host files such as the Compose configuration and scripts are updated separately from the image release.
 - FAQ upload: the whole request must be at most 1 MB (checked from `Content-Length` before the
   form is read, because larger uploads would be written to a temporary file), so a file just
