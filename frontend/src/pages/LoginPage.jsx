@@ -16,9 +16,9 @@ export default function LoginPage() {
   const location = useLocation();
 
   const from = location.state?.from || "/app/integrations";
-  const registeredEmail = location.state?.registeredEmail;
+  const verifiedEmail = location.state?.verifiedEmail;
 
-  const [email, setEmail] = useState(registeredEmail || "");
+  const [email, setEmail] = useState(verifiedEmail || "");
   const [password, setPassword] = useState("");
   const { submit, submitting, error } = useSubmit(() => login(email.trim(), password));
 
@@ -34,9 +34,9 @@ export default function LoginPage() {
     <AuthLayout title="Log in" subtitle="Welcome back. Manage your chat links and FAQ.">
       <title>Log in · Warmline</title>
       <form className="grid gap-5" onSubmit={handleSubmit}>
-        {registeredEmail && !error && (
+        {verifiedEmail && !error && (
           <p role="status" className="rounded-md bg-success-soft p-3 text-sm text-success">
-            Account created. Please log in.
+            Email verified. Please log in.
           </p>
         )}
         {notice && !error && (

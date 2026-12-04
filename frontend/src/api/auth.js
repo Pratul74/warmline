@@ -6,12 +6,17 @@ export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 128;
 export const MAX_BUSINESS_NAME_LENGTH = 200;
 
-// Sends {email, password, business_name}. Returns the account: {id, email, business_name}.
-// Errors: 409 email already used, 422 a rule broken (message from the server).
-export function register({ email, password, businessName }) {
-  return apiFetch("/auth/register", {
+export function requestSignup(email, resend = false) {
+  return apiFetch(resend ? "/auth/register/resend" : "/auth/register", {
     method: "POST",
-    body: { email, password, business_name: businessName },
+    body: { email },
+  });
+}
+
+export function completeSignup({ token, password, businessName }) {
+  return apiFetch("/auth/register/complete", {
+    method: "POST",
+    body: { token, password, business_name: businessName },
   });
 }
 
