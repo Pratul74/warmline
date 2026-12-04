@@ -1,11 +1,10 @@
-// Top bar of the public pages: logo, and Log in / Get started (or "Open dashboard" when the
-// visitor is already logged in).
+// Top bar of the public pages. On small homepage screens, the hero provides the signup link.
 import { Link } from "react-router";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./Logo";
 
-export function PublicHeader() {
+export function PublicHeader({ isLandingPage = false }) {
   const { token } = useAuth();
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
@@ -20,8 +19,8 @@ export function PublicHeader() {
             <Button variant="ghost" asChild>
               <Link to="/login">Log in</Link>
             </Button>
-            <Button asChild>
-              <Link to="/register">Get started</Link>
+            <Button className={isLandingPage ? "hidden sm:inline-flex" : undefined} asChild>
+              <Link to="/register">{isLandingPage ? "Create an account" : "Get started"}</Link>
             </Button>
           </>
         )}
