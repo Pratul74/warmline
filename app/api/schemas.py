@@ -30,6 +30,16 @@ class FinishSignupRequest(BaseModel):
     business_name: Annotated[str, StringConstraints(max_length=200)]
 
 
+class GoogleCompleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    business_name: Annotated[str, StringConstraints(max_length=200)] | None = None
+
+
+class GoogleEmailProofRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
 class LoginRequest(BaseModel):
     email: Annotated[str, StringConstraints(max_length=320)]
     password: Annotated[str, StringConstraints(max_length=128)]
