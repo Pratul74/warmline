@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/auth/AuthContext";
+import { GoogleButton } from "@/auth/GoogleButton";
 import { ErrorMessage } from "@/components/feedback/ErrorMessage";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,9 @@ export default function LoginPage() {
 
   const from = location.state?.from || "/app/integrations";
   const verifiedEmail = location.state?.verifiedEmail;
+  const linkEmail = location.state?.linkEmail;
 
-  const [email, setEmail] = useState(verifiedEmail || "");
+  const [email, setEmail] = useState(verifiedEmail || linkEmail || "");
   const [password, setPassword] = useState("");
   const { submit, submitting, error } = useSubmit(() => login(email.trim(), password));
 
@@ -45,6 +47,11 @@ export default function LoginPage() {
           </p>
         )}
         <ErrorMessage error={error} />
+        {linkEmail && (
+          <p className="text-sm text-muted-foreground">
+            Log in to your existing Warmline account to link Google.
+          </p>
+        )}
 
         <Field label="Email">
           {(props) => (
@@ -75,6 +82,7 @@ export default function LoginPage() {
         <Button type="submit" disabled={submitting}>
           {submitting ? "Logging in…" : "Log in"}
         </Button>
+        {!linkEmail && <GoogleButton disabled={submitting} />}
         <p className="text-sm text-muted-foreground">
           No account yet?{" "}
           <Link

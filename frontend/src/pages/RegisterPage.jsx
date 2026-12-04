@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { requestSignup } from "@/api/auth";
 import { useAuth } from "@/auth/AuthContext";
+import { GoogleButton } from "@/auth/GoogleButton";
 import { ErrorMessage } from "@/components/feedback/ErrorMessage";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,7 @@ export default function RegisterPage() {
             Change email
           </Button>
         )}
+        {!emailRequested && <GoogleButton disabled={submitting} />}
         <p className="text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline">
