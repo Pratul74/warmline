@@ -1,4 +1,11 @@
 services:
+  mailpit:
+    image: axllent/mailpit
+    profiles: ["mailpit"]
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
   db:
     image: pgvector/pgvector:pg16
     environment:
