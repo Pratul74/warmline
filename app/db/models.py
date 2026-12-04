@@ -60,6 +60,8 @@ class Account(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pre_verification_signup: Mapped[bool] = mapped_column(server_default=text("false"))
     business_name: Mapped[str] = mapped_column(String(200), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -68,9 +70,23 @@ class Account(Base):
     )
 
     conversations: Mapped[list["Conversation"]] = relationship(back_populates="account")
-
     integrations: Mapped[list["Integration"]] = relationship(back_populates="account")
 
+
+class SignupToken(Base):
+    __tablename__ = "signup_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class SignupRateLimit(Base):
+    __tablename__ = "signup_rate_limits"
+
+    key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    count: Mapped[int]
 
 class Integration(Base):
 
