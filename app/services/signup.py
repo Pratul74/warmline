@@ -29,11 +29,11 @@ class InvalidSignupLinkError(Exception):
     pass
 
 
-def _token_hash(token: str) -> str:
+def hash_signup_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-async def _count_request(
+async def count_signup_request(
     session: AsyncSession, scope: str, limit: int, now: datetime
 ) -> None:
     settings = get_settings()
@@ -62,27 +62,32 @@ async def _count_request(
         raise SignupRateLimitError(max(1, math.ceil((retry_at.expires_at - now).total_seconds())))
 
 
-async def start_signup(session: AsyncSession, *, email: str, ip: str) -> tuple[str, str] | None:
-    email = canonicalize_email(email)
-    if email_problem(email):
-        raise InvalidAccountError("Enter a valid email address")
+async def limit_signup_mail(session: AsyncSession, *, email: str, ip: str) -> None:
     settings = get_settings()
     now = datetime.now(UTC)
     try:
-        await _count_request(session, f"signup:ip:{ip}", settings.signup_requests_per_ip, now)
-        await _count_request(session, f"signup:email:{email}", settings.signup_requests_per_email, now)
+        await count_signup_request(session, f"signup:ip:{ip}", settings.signup_requests_per_ip, now)
+        await count_signup_request(session, f"signup:email:{email}", settings.signup_requests_per_email, now)
     except SignupRateLimitError:
         # Keep the IP attempt even if its email bucket was already full.
         await session.commit()
         raise
     await session.commit()
 
+
+async def start_signup(session: AsyncSession, *, email: str, ip: str) -> tuple[str, str] | None:
+    email = canonicalize_email(email)
+    if email_problem(email):
+        raise InvalidAccountError("Enter a valid email address")
+    await limit_signup_mail(session, email=email, ip=ip)
+    settings = get_settings()
+    now = datetime.now(UTC)
     if email == LEGACY_EMAIL or await find_account_by_email(session, email) is not None:
         return None
     token = secrets.token_urlsafe(32)
     await session.execute(delete(SignupToken).where(SignupToken.expires_at <= now))
     session.add(SignupToken(
-        token_hash=_token_hash(token),
+        token_hash=hash_signup_token(token),
         email=email,
         expires_at=now + timedelta(minutes=settings.signup_token_minutes),
     ))
@@ -97,7 +102,7 @@ async def finish_signup(
     # token consumption are committed together by the caller.
     email = await session.scalar(
         delete(SignupToken)
-        .where(SignupToken.token_hash == _token_hash(token), SignupToken.expires_at > func.clock_timestamp())
+        .where(SignupToken.token_hash == hash_signup_token(token), SignupToken.expires_at > func.clock_timestamp())
         .returning(SignupToken.email)
     )
     if email is None:
