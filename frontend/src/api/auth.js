@@ -29,3 +29,31 @@ export function login({ email, password }) {
 export function getMe(token) {
   return apiFetch("/auth/me", { token });
 }
+
+function googlePost(path, body = {}, token) {
+  return apiFetch(`/auth/google/${path}`, { method: "POST", body, token, credentials: "include" });
+}
+
+export function startGoogle() {
+  return googlePost("start");
+}
+
+export function pendingGoogle() {
+  return apiFetch("/auth/google/pending", { credentials: "include" });
+}
+
+export function requestGoogleEmail() {
+  return googlePost("email");
+}
+
+export function verifyGoogleEmail(token) {
+  return googlePost("verify-email", { token });
+}
+
+export function completeGoogle(businessName) {
+  return googlePost("complete", { business_name: businessName });
+}
+
+export function linkGoogle(sessionToken) {
+  return googlePost("link", {}, sessionToken);
+}
