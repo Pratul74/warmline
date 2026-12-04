@@ -14,9 +14,9 @@ export default function LandingPage() {
       <title>Warmline · AI sales and support assistant for small businesses</title>
       <meta
         name="description"
-        content="Warmline answers customer questions from your FAQ, captures leads and books appointments, always confirming with the customer before it saves anything."
+        content="Share a Warmline chat link that answers from your FAQs, captures leads, and books appointments after customers confirm."
       />
-      <PublicHeader />
+      <PublicHeader isLandingPage />
       <main>
         <Hero />
         <HowItWorks />
