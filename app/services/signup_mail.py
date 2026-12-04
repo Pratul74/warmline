@@ -1,0 +1,48 @@
+import logging
+import smtplib
+import ssl
+from email.message import EmailMessage
+
+from app.core.config import get_settings
+
+logger = logging.getLogger(__name__)
+SMTP_TIMEOUT_SECONDS = 5
+
+
+def send_signup_email(email: str, token: str) -> None:
+    settings = get_settings()
+    password = settings.signup_smtp_password.get_secret_value()
+    security = settings.signup_smtp_security
+    if not settings.signup_smtp_host or (
+        security == "plain" and (settings.app_env == "production" or password)
+    ):
+        logger.error("Signup mail sender is unavailable")
+        return
+
+    try:
+        link = f"{settings.public_chat_base_url}/register/verify#{token}"
+        message = EmailMessage()
+        message["From"] = settings.signup_mail_from
+        message["To"] = email
+        message["Subject"] = "Finish creating your Warmline account"
+        message.set_content(
+            f"Open this link to set your password and finish signup:\n\n{link}\n\n"
+            f"The link expires in {settings.signup_token_minutes} minutes. "
+            "If you didn't request it, you can ignore this email."
+        )
+        address = (settings.signup_smtp_host, settings.signup_smtp_port)
+        if security == "tls":
+            smtp = smtplib.SMTP_SSL(
+                *address, timeout=SMTP_TIMEOUT_SECONDS, context=ssl.create_default_context()
+            )
+        else:
+            smtp = smtplib.SMTP(*address, timeout=SMTP_TIMEOUT_SECONDS)
+        with smtp:
+            if security == "starttls":
+                smtp.starttls(context=ssl.create_default_context())
+            if settings.signup_smtp_username:
+                smtp.login(settings.signup_smtp_username, password)
+            smtp.send_message(message)
+    except (OSError, ValueError):
+        # Provider replies can echo addresses or message contents.
+        logger.warning("Signup mail delivery failed")
