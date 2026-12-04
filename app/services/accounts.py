@@ -17,6 +17,7 @@ from app.services.emails import canonicalize_email, email_problem
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
 MAX_BUSINESS_NAME_LENGTH = 200
+LEGACY_EMAIL = "legacy@warmline.invalid"
 
 _password_hash = PasswordHash.recommended()
 
@@ -49,11 +50,17 @@ def _clean_registration(email: str, password: str, business_name: str) -> tuple[
 
 
 async def register_account(
-    session: AsyncSession, *, email: str, password: str, business_name: str
+    session: AsyncSession, *, email: str, password: str, business_name: str,
+    email_verified_at: datetime,
 ) -> Account:
     canonical_email, clean_name = _clean_registration(email, password, business_name)
+    if canonical_email == LEGACY_EMAIL:
+        raise InvalidAccountError("This signup link is invalid or expired")
     password_hash = await asyncio.to_thread(_password_hash.hash, password)
-    account = Account(email=canonical_email, password_hash=password_hash, business_name=clean_name)
+    account = Account(
+        email=canonical_email, password_hash=password_hash, business_name=clean_name,
+        email_verified_at=email_verified_at,
+    )
     try:
         async with session.begin_nested():
             session.add(account)
@@ -67,13 +74,24 @@ def _dummy_hash() -> str:
     return _password_hash.hash("dummy password used only to spend time")
 
 
+async def find_account_by_email(session: AsyncSession, email: str) -> Account | None:
+    return await session.scalar(
+        select(Account).where(func.lower(Account.email) == canonicalize_email(email))
+    )
+
+
+def can_access_owner_account(account: Account) -> bool:
+    return (
+        canonicalize_email(account.email) != LEGACY_EMAIL
+        and (account.pre_verification_signup or account.email_verified_at is not None)
+    )
+
+
 async def authenticate(session: AsyncSession, *, email: str, password: str) -> Account | None:
     if len(password) > MAX_PASSWORD_LENGTH:
         return None
-    account = await session.scalar(
-        select(Account).where(func.lower(Account.email) == canonicalize_email(email))
-    )
-    if account is None or account.password_hash is None:
+    account = await find_account_by_email(session, email)
+    if account is None or account.password_hash is None or not can_access_owner_account(account):
         await asyncio.to_thread(_password_hash.verify, password, _dummy_hash())
         return None
     if not await asyncio.to_thread(_password_hash.verify, password, account.password_hash):
