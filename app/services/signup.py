@@ -62,12 +62,14 @@ async def count_signup_request(
         raise SignupRateLimitError(max(1, math.ceil((retry_at.expires_at - now).total_seconds())))
 
 
-async def limit_signup_mail(session: AsyncSession, *, email: str, ip: str) -> None:
+async def limit_signup_mail(
+    session: AsyncSession, *, email: str, ip: str, purpose: str = "signup"
+) -> None:
     settings = get_settings()
     now = datetime.now(UTC)
     try:
-        await count_signup_request(session, f"signup:ip:{ip}", settings.signup_requests_per_ip, now)
-        await count_signup_request(session, f"signup:email:{email}", settings.signup_requests_per_email, now)
+        await count_signup_request(session, f"{purpose}:ip:{ip}", settings.signup_requests_per_ip, now)
+        await count_signup_request(session, f"{purpose}:email:{email}", settings.signup_requests_per_email, now)
     except SignupRateLimitError:
         # Keep the IP attempt even if its email bucket was already full.
         await session.commit()
