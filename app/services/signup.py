@@ -34,13 +34,15 @@ def hash_signup_token(token: str) -> str:
 
 
 async def count_signup_request(
-    session: AsyncSession, scope: str, limit: int, now: datetime
+    session: AsyncSession, scope: str, limit: int, now: datetime, *, window_seconds: int | None = None
 ) -> None:
     settings = get_settings()
     key = hmac.digest(
         settings.secret_key.get_secret_value().encode(), scope.encode(), "sha256"
     ).hex()
-    window_end = now + timedelta(seconds=settings.signup_rate_window_seconds)
+    if window_seconds is None:
+        window_seconds = settings.signup_rate_window_seconds
+    window_end = now + timedelta(seconds=window_seconds)
     counter = SignupRateLimit
     expired = counter.expires_at <= now
     statement = (
@@ -71,7 +73,6 @@ async def limit_signup_mail(
         await count_signup_request(session, f"{purpose}:ip:{ip}", settings.signup_requests_per_ip, now)
         await count_signup_request(session, f"{purpose}:email:{email}", settings.signup_requests_per_email, now)
     except SignupRateLimitError:
-        # Keep the IP attempt even if its email bucket was already full.
         await session.commit()
         raise
     await session.commit()
