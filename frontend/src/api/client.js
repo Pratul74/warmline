@@ -32,11 +32,12 @@ export function setUnauthorizedHandler(handler) {
 }
 
 export async function apiFetch(path, { method = "GET", body, token, credentials } = {}) {
-  // A FormData body (file upload) is sent as it is: the browser sets the multipart
-  // Content-Type with its boundary. Anything else is sent as JSON.
+  // Send forms and file bytes directly. The browser sets FormData's multipart boundary.
   const isForm = body instanceof FormData;
+  const isBlob = body instanceof Blob;
   const headers = {};
-  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  if (isBlob) headers["Content-Type"] = body.type || "application/octet-stream";
+  else if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let response;
@@ -45,7 +46,7 @@ export async function apiFetch(path, { method = "GET", body, token, credentials 
       method,
       headers,
       credentials,
-      body: body === undefined || isForm ? body : JSON.stringify(body),
+      body: body === undefined || isForm || isBlob ? body : JSON.stringify(body),
     });
   } catch {
     // fetch only throws when there is no HTTP response at all.

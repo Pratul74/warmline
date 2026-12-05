@@ -15,6 +15,26 @@ export function uploadFaqCsv(token, file) {
   return apiFetch("/faq/upload", { method: "POST", token, body: form });
 }
 
+export function getPdfImportAvailability(token) {
+  return apiFetch("/faq/pdf/availability", { token });
+}
+
+export function extractFaqPdf(token, file) {
+  return apiFetch("/faq/pdf/extract", {
+    method: "POST",
+    token,
+    body: file.slice(0, file.size, "application/pdf"),
+  });
+}
+
+export function previewFaqPdf(token, review) {
+  return apiFetch("/faq/pdf/preview", { method: "POST", token, body: review });
+}
+
+export function publishFaqPdf(token, selection) {
+  return apiFetch("/faq/pdf/publish", { method: "POST", token, body: selection });
+}
+
 // Returns {items: [FAQ entry], total, page, page_size}. page starts at 1.
 export function listFaqEntries(token, page, pageSize) {
   return apiFetch(`/faq?page=${page}&page_size=${pageSize}`, { token });
