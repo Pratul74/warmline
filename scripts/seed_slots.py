@@ -2,11 +2,10 @@ import argparse
 import asyncio
 from datetime import datetime, time, timedelta
 
-from sqlalchemy.dialects.postgresql import insert
-
 from app.core.config import get_settings
-from app.db.models import Account, Slot
+from app.db.models import Account
 from app.db.session import dispose_engine, get_sessionmaker
+from app.services.slots import SlotOverlapError, create_slot
 
 DAYS_AHEAD = 14
 SLOT_START_TIMES = (time(10, 0), time(13, 0), time(16, 0))
@@ -29,17 +28,20 @@ def planned_slots(today: datetime, account_id: int) -> list[dict]:
 
 async def seed(account_id: int) -> None:
     rows = planned_slots(datetime.now(get_settings().business_tz), account_id)
+    inserted = 0
     async with get_sessionmaker()() as session:
         if await session.get(Account, account_id) is None:
             raise SystemExit(f"Account {account_id} does not exist.")
-        stmt = insert(Slot).values(rows).on_conflict_do_nothing(
-            index_elements=["account_id", "start_at"]
-        )
-        result = await session.execute(stmt)
+        for row in rows:
+            try:
+                await create_slot(session, **row)
+            except SlotOverlapError:
+                continue
+            inserted += 1
         await session.commit()
     print(
-        f"Account {account_id}: inserted {result.rowcount} slots "
-        f"({len(rows) - result.rowcount} already existed)."
+        f"Account {account_id}: inserted {inserted} slots "
+        f"({len(rows) - inserted} overlapped existing slots)."
     )
 
 
