@@ -284,7 +284,7 @@ async def test_mail_failure_stays_generic_and_resend_can_recover(client, monkeyp
     body = {"email": "delivery@example.test"}
     failed = await client.post("/auth/register", json=body)
     assert failed.status_code == 202
-    assert "Signup mail delivery failed" in caplog.text
+    assert "Owner email delivery failed" in caplog.text
     assert "private verification link" not in caplog.text
     app.dependency_overrides[get_signup_sender] = record_mail
     resent = await client.post("/auth/register/resend", json=body)
