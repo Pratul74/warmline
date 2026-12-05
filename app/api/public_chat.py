@@ -41,7 +41,10 @@ async def profile(
         logger.exception("Database error while reading a public chat link")
         raise HTTPException(status_code=503, detail=UNAVAILABLE)
     return PublicProfileResponse(
-        name=found.name, greeting=found.greeting, business_name=found.business_name
+        name=found.name,
+        greeting=found.greeting,
+        business_name=found.business_name,
+        primary_color=found.primary_color,
     )
 
 
