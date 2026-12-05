@@ -30,6 +30,13 @@ class FinishSignupRequest(BaseModel):
     business_name: Annotated[str, StringConstraints(max_length=200)]
 
 
+class FinishPasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+    password: Annotated[str, StringConstraints(max_length=128)]
+    confirmation: Annotated[str, StringConstraints(max_length=128)]
+
+
 class GoogleCompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     business_name: Annotated[str, StringConstraints(max_length=200)] | None = None
