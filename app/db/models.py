@@ -63,6 +63,7 @@ class Account(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     pre_verification_signup: Mapped[bool] = mapped_column(server_default=text("false"))
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    session_version: Mapped[int] = mapped_column(server_default=text("0"))
     business_name: Mapped[str] = mapped_column(String(200), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -80,6 +81,14 @@ class SignupToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     email: Mapped[str] = mapped_column(String(320))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class SignupRateLimit(Base):
