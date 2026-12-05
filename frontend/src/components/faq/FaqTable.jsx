@@ -21,7 +21,7 @@ import { Pagination } from "./Pagination";
 
 const PAGE_SIZE = 10;
 
-export function FaqTable({ token, refreshKey }) {
+export function FaqTable({ token, refreshKey, pdfImportEnabled = false }) {
   const [page, setPage] = useState(1);
   // refreshKey is not used inside, but listing it makes a new function after each upload,
   // and a new function is what tells useApiRequest to load again.
@@ -45,8 +45,10 @@ export function FaqTable({ token, refreshKey }) {
   if (data.total === 0) {
     return (
       <EmptyState icon={HelpCircle} title="No FAQ entries yet">
-        Upload a CSV above, or start from the sample template. The assistant answers customer
-        questions from these entries.
+        {pdfImportEnabled
+          ? "Import a PDF, upload a CSV, or download the sample template above."
+          : "Upload a CSV above, or start from the sample template."}{" "}
+        The assistant answers customer questions from these entries.
       </EmptyState>
     );
   }
