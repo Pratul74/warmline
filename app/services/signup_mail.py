@@ -7,6 +7,7 @@ from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 SMTP_TIMEOUT_SECONDS = 5
+PASSWORD_RESET_MINUTES = 15
 
 
 def send_signup_email(email: str, token: str) -> None:
@@ -17,14 +18,29 @@ def send_google_verification_email(email: str, token: str) -> None:
     _send_verification_email(email, token, "/auth/google", "verify your email for Google sign-in")
 
 
+def send_password_reset_email(email: str, token: str) -> None:
+    _send_link_email(
+        email, token, "/reset-password", "reset your password",
+        "Reset your Warmline password", PASSWORD_RESET_MINUTES,
+    )
+
+
 def _send_verification_email(email: str, token: str, path: str, action: str) -> None:
+    _send_link_email(
+        email, token, path, action, "Verify your email for Warmline", get_settings().signup_token_minutes
+    )
+
+
+def _send_link_email(
+    email: str, token: str, path: str, action: str, subject: str, minutes: int
+) -> None:
     settings = get_settings()
     password = settings.signup_smtp_password.get_secret_value()
     security = settings.signup_smtp_security
     if not settings.signup_smtp_host or (
         security == "plain" and (settings.app_env == "production" or password)
     ):
-        logger.error("Signup mail sender is unavailable")
+        logger.error("Owner mail sender is unavailable")
         return
 
     try:
@@ -32,10 +48,10 @@ def _send_verification_email(email: str, token: str, path: str, action: str) -> 
         message = EmailMessage()
         message["From"] = settings.signup_mail_from
         message["To"] = email
-        message["Subject"] = "Verify your email for Warmline"
+        message["Subject"] = subject
         message.set_content(
             f"Open this link to {action}:\n\n{link}\n\n"
-            f"The link expires in {settings.signup_token_minutes} minutes. "
+            f"The link expires in {minutes} minutes. "
             "If you didn't request it, you can ignore this email."
         )
         address = (settings.signup_smtp_host, settings.signup_smtp_port)
@@ -53,4 +69,4 @@ def _send_verification_email(email: str, token: str, path: str, action: str) -> 
             smtp.send_message(message)
     except (OSError, ValueError):
         # Provider replies can echo addresses or message contents.
-        logger.warning("Signup mail delivery failed")
+        logger.warning("Owner email delivery failed")
