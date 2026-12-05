@@ -17,6 +17,7 @@ const VerifySignupPage = lazy(() => import("@/pages/VerifySignupPage"));
 const GoogleSigninPage = lazy(() => import("@/pages/GoogleSigninPage"));
 const IntegrationsPage = lazy(() => import("@/pages/IntegrationsPage"));
 const FaqPage = lazy(() => import("@/pages/FaqPage"));
+const SlotsPage = lazy(() => import("@/pages/SlotsPage"));
 const ChatPage = lazy(() => import("@/pages/ChatPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
@@ -48,6 +49,7 @@ export default function App() {
             <Route index element={<Navigate to="integrations" replace />} />
             <Route path="integrations" element={<IntegrationsPage />} />
             <Route path="faq" element={<FaqPage />} />
+            <Route path="slots" element={<SlotsPage />} />
           </Route>
         </Route>
 
