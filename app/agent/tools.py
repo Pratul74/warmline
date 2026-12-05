@@ -14,6 +14,7 @@ from app.db.models import Conversation, Slot
 from app.services.booking import (
     BookingError,
     InvalidBookingRequestError,
+    SlotNotFoundError,
     book_slot,
     cancel_booking,
     check_availability,
@@ -345,18 +346,29 @@ def build_tools(
             return {"error": NOT_CONFIRMED_YET_ERROR}
         if action.tool_name not in write_executors:
             return {"error": f"Unknown pending action '{action.tool_name}'."}
-        args_model, write = write_executors[action.tool_name]
+        action_id, tool_name = action.id, action.tool_name
+        args_model, write = write_executors[tool_name]
         try:
             async with session.begin_nested():
                 await claim_pending_action(
-                    session, action_id=action.id, conversation_id=conversation_id
+                    session, action_id=action_id, conversation_id=conversation_id
                 )
                 result = await write(args_model.model_validate(action.arguments))
         except PendingActionError:
             return {"error": ALREADY_HANDLED_ERROR}
+        except SlotNotFoundError:
+            if tool_name == "book_slot":
+                await cancel_pending_action(
+                    session, action_id=action_id, conversation_id=conversation_id
+                )
+                return {
+                    "error": "That slot has changed or been removed. Nothing was booked. "
+                    "Tell the customer, then call check_availability to offer current times."
+                }
+            return {"error": "That booking no longer exists."}
         except BookingError as exc:
             return {"error": f"{exc}. Check availability again and offer another time."}
-        return {"confirmed": action.tool_name, **result}
+        return {"confirmed": tool_name, **result}
 
     async def decline_handler(_: NoArgs) -> dict[str, Any]:
         action = await get_latest_pending_action(session, conversation_id)
