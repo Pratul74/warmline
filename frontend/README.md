@@ -1,6 +1,6 @@
 # Warmline frontend
 
-The web app for Warmline: a public landing page, the owner dashboard (chat links and FAQ),
+The web app for Warmline: a public landing page, the owner dashboard (chat links, FAQ, and slots),
 and the hosted chat that customers open from a link.
 
 Vite + React 19 + React Router, in plain JavaScript. Styling is Tailwind CSS v4 with
