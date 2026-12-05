@@ -1,7 +1,7 @@
 // The frame around every owner page: a sidebar on wide screens, a tab row under the top bar
 // on phones, and the page itself in <main>. The "Skip to content" link lets keyboard users
 // jump past the navigation.
-import { HelpCircle, Link2 } from "lucide-react";
+import { CalendarDays, HelpCircle, Link2 } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { cn } from "@/utils/cn";
 import { Logo } from "./Logo";
@@ -10,6 +10,7 @@ import { UserMenu } from "./UserMenu";
 const NAV = [
   { to: "/app/integrations", label: "Chat links", icon: Link2 },
   { to: "/app/faq", label: "FAQ", icon: HelpCircle },
+  { to: "/app/slots", label: "Slots", icon: CalendarDays },
 ];
 
 function navClasses({ isActive }) {
