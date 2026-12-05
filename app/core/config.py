@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     gemini_model: str
     gemini_embedding_model: str
     llm_timeout_seconds: float = Field(default=30.0, gt=0)
+    faq_pdf_import_enabled: bool = False
 
     business_timezone: str = "UTC"
 
