@@ -53,6 +53,17 @@ afterEach(() => {
 });
 
 describe("ChatPage", () => {
+  it("applies the published theme inside the hosted chat only", async () => {
+    fetch.mockReset();
+    fetch.mockResolvedValueOnce(reply(200, { ...PROFILE, primary_color: "#7c3aed" }));
+    await openChat();
+
+    const header = screen.getByRole("banner");
+    expect(header.closest("[style]")?.style.getPropertyValue("--primary")).toBe("#7c3aed");
+    expect(document.documentElement.style.getPropertyValue("--primary")).toBe("");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("sends messages and passes the conversation token back on the next one", async () => {
     fetch
       .mockResolvedValueOnce(reply(200, { conversation_token: "tok-1", reply: "We open at 9." }))

@@ -28,7 +28,7 @@ function ListSkeleton() {
 }
 
 export default function IntegrationsPage() {
-  const { token } = useAuth();
+  const { token, account } = useAuth();
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const load = useCallback(() => listIntegrations(token), [token]);
@@ -77,6 +77,7 @@ export default function IntegrationsPage() {
               key={integration.id}
               token={token}
               integration={integration}
+              businessName={account?.business_name}
               onChanged={handleChanged}
             />
           ))}

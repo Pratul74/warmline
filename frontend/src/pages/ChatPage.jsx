@@ -6,6 +6,7 @@ import { getChatProfile } from "@/api/publicChat";
 import { ChatHeader } from "@/components/chat/ChatHeader";
 import { ChatInput } from "@/components/chat/ChatInput";
 import { MessageList } from "@/components/chat/MessageList";
+import { chatThemeStyle } from "@/components/chat/chatTheme";
 import { ErrorMessage } from "@/components/feedback/ErrorMessage";
 import { CenteredMessage } from "@/components/layout/CenteredMessage";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,7 +55,7 @@ function Footer({ chat }) {
 export default function ChatPage() {
   const { publicId } = useParams();
   const load = useCallback(() => getChatProfile(publicId), [publicId]);
-  const { data: profile, error, reload } = useApiRequest(load);
+  const { data: profile, loading, error, reload } = useApiRequest(load);
   const chat = useChat(publicId);
 
   if (error) {
@@ -74,7 +75,7 @@ export default function ChatPage() {
     );
   }
 
-  if (!profile) {
+  if (loading || !profile) {
     return (
       <main className="flex h-dvh flex-col" aria-busy="true">
         <p role="status" className="sr-only">
@@ -92,7 +93,10 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-background">
+    <div
+      className="flex h-dvh flex-col bg-background"
+      style={chatThemeStyle(profile.primary_color)}
+    >
       <title>{`Chat with ${profile.business_name}`}</title>
       <ChatHeader businessName={profile.business_name} linkName={profile.name} />
       <main className="flex min-h-0 flex-1 flex-col">
