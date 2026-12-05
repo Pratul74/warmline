@@ -39,11 +39,19 @@ def _clean_registration(email: str, password: str, business_name: str) -> tuple[
     problem = email_problem(canonical_email)
     if problem is not None:
         raise InvalidAccountError(problem)
+    validate_password(password)
+    return canonical_email, clean_business_name(business_name)
+
+
+def validate_password(password: str) -> None:
     if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
         raise InvalidAccountError(
             f"password must be {MIN_PASSWORD_LENGTH} to {MAX_PASSWORD_LENGTH} characters"
         )
-    return canonical_email, clean_business_name(business_name)
+
+
+async def hash_password(password: str) -> str:
+    return await asyncio.to_thread(_password_hash.hash, password)
 
 
 def clean_business_name(business_name: str) -> str:
@@ -60,7 +68,7 @@ async def register_account(
     canonical_email, clean_name = _clean_registration(email, password, business_name)
     if canonical_email == LEGACY_EMAIL:
         raise InvalidAccountError("This signup link is invalid or expired")
-    password_hash = await asyncio.to_thread(_password_hash.hash, password)
+    password_hash = await hash_password(password)
     account = Account(
         email=canonical_email, password_hash=password_hash, business_name=clean_name,
         email_verified_at=email_verified_at,
@@ -103,11 +111,12 @@ async def authenticate(session: AsyncSession, *, email: str, password: str) -> A
     return account
 
 
-def create_access_token(account_id: int, *, now: datetime | None = None) -> str:
+def create_access_token(account_id: int, *, session_version: int = 0, now: datetime | None = None) -> str:
     settings = get_settings()
     issued_at = now or datetime.now(UTC)
     payload = {
         "sub": str(account_id),
+        "session_version": session_version,
         "iat": issued_at,
         "exp": issued_at + timedelta(minutes=settings.access_token_expire_minutes),
     }
@@ -115,6 +124,11 @@ def create_access_token(account_id: int, *, now: datetime | None = None) -> str:
 
 
 def decode_access_token(token: str) -> int:
+    account_id, _ = decode_owner_session(token)
+    return account_id
+
+
+def decode_owner_session(token: str) -> tuple[int, int]:
     settings = get_settings()
     try:
         payload = jwt.decode(
@@ -123,7 +137,10 @@ def decode_access_token(token: str) -> int:
             algorithms=[settings.algorithm],
             options={"require": ["sub", "exp", "iat"]},
         )
-        return int(payload["sub"])
+        version = payload.get("session_version", 0)
+        if type(version) is not int or version < 0:
+            raise ValueError("Invalid session version")
+        return int(payload["sub"]), version
     except (jwt.PyJWTError, ValueError) as exc:
         raise InvalidTokenError("Invalid or expired token") from exc
 
