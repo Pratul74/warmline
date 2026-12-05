@@ -30,14 +30,15 @@ async def call(app: FastAPI, method: str, path: str, headers: dict[str, str]):
         return await client.request(method, path, headers=headers)
 
 
-async def test_preflight_from_the_allowed_origin_is_accepted():
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+async def test_preflight_from_the_allowed_origin_is_accepted(method):
     response = await call(
         make_app([FRONTEND]),
         "OPTIONS",
         "/thing",
         {
             "Origin": FRONTEND,
-            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Method": method,
             "Access-Control-Request-Headers": "authorization, content-type",
         },
     )
@@ -66,7 +67,7 @@ async def test_preflight_for_a_method_we_do_not_allow_is_refused():
         make_app([FRONTEND]),
         "OPTIONS",
         "/thing",
-        {"Origin": FRONTEND, "Access-Control-Request-Method": "DELETE"},
+        {"Origin": FRONTEND, "Access-Control-Request-Method": "PUT"},
     )
 
     assert response.status_code == 400
