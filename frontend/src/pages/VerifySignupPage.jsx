@@ -11,6 +11,7 @@ import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useSubmit } from "@/hooks/useSubmit";
 
 export default function VerifySignupPage() {
@@ -70,9 +71,9 @@ export default function VerifySignupPage() {
           </Field>
           <Field label="Password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
             {(props) => (
-              <Input
+              <PasswordInput
                 {...props}
-                type="password"
+                name="password"
                 autoComplete="new-password"
                 required
                 minLength={MIN_PASSWORD_LENGTH}

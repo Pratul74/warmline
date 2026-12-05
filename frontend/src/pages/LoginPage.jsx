@@ -9,6 +9,7 @@ import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useSubmit } from "@/hooks/useSubmit";
 
 export default function LoginPage() {
@@ -41,6 +42,11 @@ export default function LoginPage() {
             Email verified. Please log in.
           </p>
         )}
+        {location.state?.passwordReset && !error && (
+          <p role="status" className="rounded-md bg-success-soft p-3 text-sm text-success">
+            Password reset. Please log in with your new password.
+          </p>
+        )}
         {notice && !error && (
           <p role="status" className="rounded-md bg-primary-soft p-3 text-sm text-primary-hover">
             {notice}
@@ -68,9 +74,9 @@ export default function LoginPage() {
         </Field>
         <Field label="Password">
           {(props) => (
-            <Input
+            <PasswordInput
               {...props}
-              type="password"
+              name="password"
               autoComplete="current-password"
               required
               maxLength={128}
@@ -79,6 +85,12 @@ export default function LoginPage() {
             />
           )}
         </Field>
+        <Link
+          to="/forgot-password"
+          className="justify-self-end text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Forgot password?
+        </Link>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Logging in…" : "Log in"}
         </Button>
