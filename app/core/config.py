@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 EMBEDDING_DIM = 1536
 MIN_SECRET_KEY_LENGTH = 32
+WEBSITE_URL_MAX_LENGTH = 2048
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
