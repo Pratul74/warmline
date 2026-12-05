@@ -36,6 +36,7 @@ class PublicProfile:
     name: str
     greeting: str | None
     business_name: str
+    primary_color: str | None
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,10 @@ async def get_public_profile(session: AsyncSession, public_id: str) -> PublicPro
     ).one_or_none()
     integration = _check_active(row[0] if row else None)
     return PublicProfile(
-        name=integration.name, greeting=integration.greeting, business_name=row.business_name
+        name=integration.name,
+        greeting=integration.greeting,
+        business_name=row.business_name,
+        primary_color=integration.primary_color,
     )
 
 
