@@ -101,7 +101,12 @@ async def test_profile_shows_only_what_a_chat_page_needs(client, link_a):
     response = await client.get(f"/public/c/{link_a.public_id}")
 
     assert response.status_code == 200
-    assert response.json() == {"name": "Website chat", "greeting": "Hi!", "business_name": "Fake Bikes A"}
+    assert response.json() == {
+        "name": "Website chat",
+        "greeting": "Hi!",
+        "business_name": "Fake Bikes A",
+        "primary_color": None,
+    }
 
 
 async def test_unknown_disabled_and_rotated_links_are_refused(client, session, shop_a, link_a):
