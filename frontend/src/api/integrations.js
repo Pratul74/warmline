@@ -2,7 +2,7 @@
 //
 // An integration as the API returns it:
 //   {id, public_id, embed_url, name, greeting (string or null),
-//    status ("active" | "disabled"), created_at, disabled_at (or null)}
+//    primary_color (hex or null), status ("active" | "disabled"), created_at, disabled_at (or null)}
 import { apiFetch } from "./client";
 
 // Same limits as app/services/integrations.py.
@@ -23,10 +23,17 @@ export function createIntegration(token, { name, greeting }) {
   });
 }
 
-// changes may hold name, greeting and/or enabled; only those are changed.
-// An empty greeting clears it. Returns the updated integration.
+// Only the supplied fields change. An empty greeting clears it and a null primary_color resets it.
 export function updateIntegration(token, id, changes) {
   return apiFetch(`/integrations/${id}`, { method: "PATCH", token, body: changes });
+}
+
+export function suggestIntegrationColor(token, id, url) {
+  return apiFetch(`/integrations/${id}/suggest-color`, {
+    method: "POST",
+    token,
+    body: { url },
+  });
 }
 
 export function setIntegrationEnabled(token, id, enabled) {
