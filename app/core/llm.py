@@ -189,6 +189,27 @@ async def chat(
     return _from_response(response)
 
 
+async def generate_json(
+    text: str, *, system: str, schema: dict[str, Any], max_output_tokens: int, client: Any = None
+) -> str:
+    settings = get_settings()
+    client = client or _default_client()
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        response_mime_type="application/json",
+        response_json_schema=schema,
+        max_output_tokens=max_output_tokens,
+    )
+    response = await _call_with_retry(
+        lambda: client.aio.models.generate_content(model=settings.gemini_model, contents=text, config=config)
+    )
+    result = _from_response(response)
+    if result.tool_calls or not result.text:
+        raise LLMError("The model did not return a JSON result")
+    return result.text
+
+
 def _query_text(text: str) -> str:
     return f"task: search result | query: {text}"
 
