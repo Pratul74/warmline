@@ -275,6 +275,53 @@ async def test_patch_disables_and_enables(client, session, shop_a):
     assert (enabled.json()["status"], enabled.json()["disabled_at"]) == ("active", None)
 
 
+async def test_publish_color_on_one_link_preserves_other_links_and_supports_reset(
+    client, session, shop_a, shop_b
+):
+    first = await create_integration(session, account_id=shop_a.id, name="Website chat")
+    second = await create_integration(session, account_id=shop_a.id, name="Social chat")
+    other = await create_integration(session, account_id=shop_b.id, name="Other shop")
+    path = f"/integrations/{first.id}"
+    profile_path = f"/public/c/{first.public_id}"
+    headers = auth_headers(shop_a)
+    assert (await client.get(profile_path)).json()["primary_color"] is None
+
+    published = await client.patch(path, json={"primary_color": "#7C3AED"}, headers=headers)
+    assert published.status_code == 200
+    assert published.json()["public_id"] == first.public_id
+    assert published.json()["primary_color"] == "#7c3aed"
+    edited = await client.patch(path, json={"name": "Renamed chat"}, headers=headers)
+    assert edited.status_code == 200
+    assert edited.json()["embed_url"] == published.json()["embed_url"]
+    assert edited.json()["primary_color"] == "#7c3aed"
+
+    forbidden = await client.patch(
+        path, json={"primary_color": "#ffffff"}, headers=auth_headers(shop_b)
+    )
+    assert forbidden.status_code == 404
+    assert (await client.get(profile_path)).json()["primary_color"] == "#7c3aed"
+    for link in (second, other):
+        assert (await client.get(f"/public/c/{link.public_id}")).json()["primary_color"] is None
+
+    reset = await client.patch(path, json={"primary_color": None}, headers=headers)
+    assert reset.status_code == 200
+    assert reset.json()["primary_color"] is None
+    assert (await client.get(profile_path)).json()["primary_color"] is None
+
+
+@pytest.mark.parametrize("color", ["", "#abc", "#12345678", "#zzzzzz", "#123456\n", 123456])
+async def test_invalid_colors_cannot_overwrite_a_published_color(client, session, shop_a, color):
+    link = await create_integration(session, account_id=shop_a.id, name="Website chat")
+    path = f"/integrations/{link.id}"
+    headers = auth_headers(shop_a)
+    saved = await client.patch(path, json={"primary_color": "#ffffff"}, headers=headers)
+    assert saved.status_code == 200
+
+    invalid = await client.patch(path, json={"primary_color": color}, headers=headers)
+    assert invalid.status_code == 422
+    assert (await client.get(path, headers=headers)).json()["primary_color"] == "#ffffff"
+
+
 @pytest.mark.parametrize(
     "body",
     [{"name": None}, {"name": ""}, {"enabled": None}, {"enabled": "maybe"}, {"public_id": "mine"}],
