@@ -25,6 +25,17 @@ export function login({ email, password }) {
   return apiFetch("/auth/login", { method: "POST", body: { email, password } });
 }
 
+export function requestPasswordReset(email) {
+  return apiFetch("/auth/password-reset", { method: "POST", body: { email } });
+}
+
+export function completePasswordReset({ token, password, confirmation }) {
+  return apiFetch("/auth/password-reset/complete", {
+    method: "POST",
+    body: { token, password, confirmation },
+  });
+}
+
 // Returns the account that owns the token: {id, email, business_name}. 401 = token no longer valid.
 export function getMe(token) {
   return apiFetch("/auth/me", { token });
