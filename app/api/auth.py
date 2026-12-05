@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import Callable
 
@@ -7,7 +8,9 @@ from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.schemas import AccountResponse, FinishSignupRequest, LoginRequest, RegisterRequest, TokenResponse
+from app.api.schemas import (
+    AccountResponse, FinishPasswordResetRequest, FinishSignupRequest, LoginRequest, RegisterRequest, TokenResponse,
+)
 from app.core.config import get_settings
 from app.db.models import Account
 from app.db.session import DB_ERRORS, get_session
@@ -17,11 +20,13 @@ from app.services.accounts import (
     authenticate,
     can_access_owner_account,
     create_access_token,
-    decode_access_token,
+    decode_owner_session,
     get_account,
 )
-from app.services.signup import InvalidSignupLinkError, SignupRateLimitError, finish_signup, start_signup
-from app.services.signup_mail import send_signup_email
+from app.services.emails import canonicalize_email, email_problem
+from app.services.password_reset import InvalidResetLinkError, issue_reset_link, reset_password
+from app.services.signup import InvalidSignupLinkError, SignupRateLimitError, finish_signup, limit_signup_mail, start_signup
+from app.services.signup_mail import send_password_reset_email, send_signup_email
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +67,7 @@ async def get_current_account(
     if credentials is None:
         raise _NOT_AUTHENTICATED
     try:
-        account_id = decode_access_token(credentials.credentials)
+        account_id, session_version = decode_owner_session(credentials.credentials)
     except InvalidTokenError:
         raise _NOT_AUTHENTICATED
     try:
@@ -70,7 +75,7 @@ async def get_current_account(
     except DB_ERRORS:
         logger.exception("Database error while checking an access token")
         raise _DB_UNAVAILABLE
-    if account is None or not can_access_owner_account(account):
+    if account is None or not can_access_owner_account(account) or account.session_version != session_version:
         raise _NOT_AUTHENTICATED
     return account
 
@@ -134,6 +139,67 @@ async def complete_registration(
     return _account_response(account)
 
 
+def get_password_reset_sender() -> Callable[[str, str], None]:
+    return send_password_reset_email
+
+
+async def _deliver_reset_link(session: AsyncSession, email: str, sender: Callable[[str, str], None]) -> None:
+    try:
+        delivery = await issue_reset_link(session, email)
+        await session.commit()
+    except DB_ERRORS:
+        logger.error("Database error while issuing a password reset link")
+        return
+    if delivery:
+        await asyncio.to_thread(sender, *delivery)
+
+
+@router.post("/password-reset", status_code=status.HTTP_202_ACCEPTED)
+async def request_password_reset(
+    body: RegisterRequest,
+    request: Request,
+    background: BackgroundTasks,
+    session: AsyncSession = Depends(get_session),
+    sender: Callable[[str, str], None] = Depends(get_password_reset_sender),
+) -> dict[str, str]:
+    email = canonicalize_email(body.email)
+    if email_problem(email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address")
+
+    response = {"message": "If this address can reset a password, we’ll send a link."}
+    try:
+        await limit_signup_mail(
+            session, email=email, ip=request.client.host if request.client else "unknown", purpose="password-reset"
+        )
+    except SignupRateLimitError:
+        return response
+    except DB_ERRORS:
+        logger.error("Database error while limiting password reset requests")
+        raise _DB_UNAVAILABLE from None
+    # Request-scoped dependencies stay open through the background task.
+    # The response goes out before the account lookup or any SMTP work.
+    background.add_task(_deliver_reset_link, session, email, sender)
+    return response
+
+
+@router.post("/password-reset/complete", status_code=status.HTTP_204_NO_CONTENT)
+async def complete_password_reset(
+    body: FinishPasswordResetRequest, session: AsyncSession = Depends(get_session)
+) -> None:
+    try:
+        await reset_password(session, token=body.token, password=body.password, confirmation=body.confirmation)
+        await session.commit()
+    except InvalidAccountError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except InvalidResetLinkError:
+        await session.rollback()
+        raise HTTPException(status_code=400, detail="This reset link is invalid or expired. Request a new one.") from None
+    except DB_ERRORS:
+        logger.error("Database error while completing a password reset")
+        raise _DB_UNAVAILABLE from None
+
+
 @router.post("/login", response_model=TokenResponse)
 async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)) -> TokenResponse:
     try:
@@ -152,7 +218,7 @@ async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)
 
 def owner_session(account: Account) -> TokenResponse:
     return TokenResponse(
-        access_token=create_access_token(account.id),
+        access_token=create_access_token(account.id, session_version=account.session_version),
         expires_in=get_settings().access_token_expire_minutes * 60,
     )
 
