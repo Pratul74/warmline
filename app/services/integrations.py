@@ -90,6 +90,7 @@ async def update_integration(
     name: str | None = UNSET,
     greeting: str | None = UNSET,
     enabled: bool | None = UNSET,
+    primary_color: str | None = UNSET,
 ) -> Integration:
     integration = await get_integration(
         session, account_id=account_id, integration_id=integration_id
@@ -102,6 +103,8 @@ async def update_integration(
         if enabled is None:
             raise InvalidIntegrationError("enabled must be true or false")
         _set_enabled(integration, enabled)
+    if primary_color is not UNSET:
+        integration.primary_color = primary_color.lower() if primary_color is not None else None
     await session.flush()
     await session.refresh(integration)
     return integration
