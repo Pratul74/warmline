@@ -245,6 +245,84 @@ async def test_the_links_owner_decides_which_faq_answers(client, session, shop_a
     assert [m["answer"] for m in model.seen[1][-1].tool_result["matches"]] == ["A: 9 to 6."]
 
 
+@pytest.mark.parametrize("owner_change", ["none", "edit", "remove"])
+async def test_owner_slots_through_public_chat(client, shop_a, link_a, monkeypatch, owner_change):
+    monkeypatch.setattr(get_settings(), "business_timezone", "Asia/Kolkata")
+    day = (datetime.now(get_settings().business_tz).date() + timedelta(days=5)).isoformat()
+    headers = auth_headers(shop_a)
+    assert (await client.get("/slots", headers=headers)).json()["slots"] == []
+    window = {"date": day, "start_time": "10:00", "end_time": "11:00"}
+    created = await client.post("/slots", headers=headers, json=window)
+    assert created.status_code == 201
+    slot_id = created.json()["id"]
+    print(f"{owner_change}: owner POST /slots -> {created.status_code}, available 10:00 to 11:00")
+
+    def call(tool_name, **args):
+        return ChatResult(
+            text="", tool_calls=[ToolCall(name=tool_name, args=args)], input_tokens=1, output_tokens=1
+        )
+
+    availability = call("check_availability", start_date=day)
+    model = client.script(
+        availability, say("10:00 to 11:00 is available."),
+        call("book_slot", slot_date=day, start_time="10:00",
+             name="Fake Guest", email="guest@example.test"),
+        say("Please confirm 10:00 to 11:00."),
+    )
+    offer = await send(client, link_a.public_id, "What times are available?")
+    assert offer.status_code == 200
+    assert [slot["slot_id"] for slot in model.seen[1][-1].tool_result["slots"]] == [slot_id]
+    token = offer.json()["conversation_token"]
+    proposed = await send(client, link_a.public_id, "Book 10:00 for Fake Guest.", token)
+    assert proposed.status_code == 200
+    assert model.seen[3][-1].tool_result["details"]["slot"]["end"].endswith("11:00:00+05:30")
+    print(f"public chat -> {offer.status_code}, {offer.json()['reply']} {proposed.json()['reply']}")
+
+    url = f"/slots/{slot_id}"
+    if owner_change == "edit":
+        edited = await client.patch(url, headers=headers, json={**window, "end_time": "10:30"})
+        assert edited.status_code == 200
+        replacement_id = edited.json()["id"]
+        assert replacement_id != slot_id
+        print(f"owner PATCH {url} -> {edited.status_code}, available 10:00 to 10:30")
+    elif owner_change == "remove":
+        removed = await client.delete(url, headers=headers)
+        assert removed.status_code == 204
+        print(f"owner DELETE {url} -> {removed.status_code}")
+
+    follow_up = {
+        "none": [say("Your booking is confirmed.")],
+        "edit": [availability, say("That slot changed. The current slot is 10:00 to 10:30.")],
+        "remove": [availability, say("That slot was removed. No times are available.")],
+    }
+    model = client.script(call("confirm_pending_action"), *follow_up[owner_change])
+    confirmed = await send(client, link_a.public_id, "Yes, please confirm.", token)
+    assert confirmed.status_code == 200
+    listed = (await client.get("/slots", headers=headers)).json()["slots"]
+    result = model.seen[1][-1].tool_result
+    if owner_change == "none":
+        assert result["confirmed"] == "book_slot"
+        assert [(slot["id"], slot["status"]) for slot in listed] == [(slot_id, "booked")]
+    else:
+        assert "changed or been removed. Nothing was booked" in result["error"]
+        current = model.seen[2][-1].tool_result["slots"]
+        if owner_change == "edit":
+            assert [(slot["id"], slot["status"]) for slot in listed] == [
+                (replacement_id, "available")
+            ]
+            assert [slot["slot_id"] for slot in current] == [replacement_id]
+            assert current[0]["end"].endswith("10:30:00+05:30")
+        else:
+            assert current == listed == []
+        model = client.script(call("confirm_pending_action"), say("No booking to confirm."))
+        await send(client, link_a.public_id, "Yes to the original time.", token)
+        assert "Nothing is waiting" in model.seen[1][-1].tool_result["error"]
+    print(
+        f"public confirmation -> {confirmed.status_code}, {confirmed.json()['reply']} "
+        f"Owner schedule: {[slot['status'] for slot in listed]}"
+    )
+
+
 async def test_model_failure_on_the_first_message_saves_nothing(client, session, link_a):
     link_id, public_id = link_a.id, link_a.public_id  # the rollback expires loaded objects
     client.script(LLMError("Model request failed with status 503"))
