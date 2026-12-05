@@ -191,9 +191,13 @@ npm test             # unit and component tests (Vitest, fake fetch, no backend 
 | `/login`, `/register` | Owner log in and sign up. |
 | `/app/integrations` | Chat links (login required): create, edit, disable/enable, rotate, copy, open. |
 | `/app/faq` | FAQ (login required): upload a CSV (drag and drop or pick), see counts or the server's row errors, page through entries. |
+| `/app/slots` | Slots (login required): add appointment times, see bookings, and edit or remove future availability. |
 | `/c/<public_id>` | Hosted chat that a link opens (no login). |
 
-`uv run python -m scripts.seed_slots --account-id <id>` from the host (the scripts are not in the image).
+To publish the first appointment, open **Slots**, choose **Add slot**, and enter the date,
+start and end times in the displayed business time zone. Use **Refresh** to see bookings
+made since the page loaded. For optional demo data, run
+`uv run python -m scripts.seed_slots --account-id <id>` from the host.
 
 ## Tests, evals and CI
 
@@ -256,9 +260,14 @@ curl -fsS --max-time 10 https://your-domain.example/api/health
 
 ## Not built yet
 
-- No dashboard or endpoint for the request logs, no owner page for leads or bookings, and no live evaluation set.
+- No dashboard or endpoint for the request logs, no owner page for leads or customer booking details, and no live evaluation set.
 
 ## Known limitations
+
+- Slots use the global `BUSINESS_TIMEZONE` and take one date with a start and end time.
+  Times skipped or repeated when clocks change are rejected. Booked and past slots are
+  read-only in the dashboard. Use the owner API or the demo seed for schedule writes so
+  both paths share the same overlap checks.
 
 - PDF FAQ import is disabled by default. The dashboard flow was verified locally with
   synthetic PDFs and fake Gemini responses. It supports selectable text, up to 1 MiB and
