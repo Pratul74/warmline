@@ -189,7 +189,7 @@ npm test             # unit and component tests (Vitest, fake fetch, no backend 
 |---|---|
 | `/` | Landing page. |
 | `/login`, `/register` | Owner log in and sign up. |
-| `/app/integrations` | Chat links (login required): create, edit, disable/enable, rotate, copy, open. |
+| `/app/integrations` | Chat links (login required): create, edit, customize appearance, disable/enable, rotate, copy, open. |
 | `/app/faq` | FAQ (login required): upload a CSV (drag and drop or pick), see counts or the server's row errors, page through entries. |
 | `/app/slots` | Slots (login required): add appointment times, see bookings, and edit or remove future availability. |
 | `/c/<public_id>` | Hosted chat that a link opens (no login). |
@@ -263,6 +263,9 @@ curl -fsS --max-time 10 https://your-domain.example/api/health
 - No dashboard or endpoint for the request logs, no owner page for leads or customer booking details, and no live evaluation set.
 
 ## Known limitations
+
+- Chat link appearance accepts one primary hex color. Visitors already in the chat see a saved color the next time they reload.
+- Website color suggestions read HTML theme metadata and supported colors in inline or embedded CSS. Sites that set colors through external stylesheets, JavaScript, CSS variables, or images may need the manual picker. Scans allow up to five attempts per owner per 60 seconds.
 
 - Slots use the global `BUSINESS_TIMEZONE` and take one date with a start and end time.
   Times skipped or repeated when clocks change are rejected. Booked and past slots are
