@@ -10,6 +10,8 @@ const AppShell = lazy(() =>
 );
 const LandingPage = lazy(() => import("@/pages/LandingPage"));
 const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const ForgotPasswordPage = lazy(() => import("@/pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("@/pages/ResetPasswordPage"));
 const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
 const VerifySignupPage = lazy(() => import("@/pages/VerifySignupPage"));
 const GoogleSigninPage = lazy(() => import("@/pages/GoogleSigninPage"));
@@ -34,6 +36,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/register/verify" element={<VerifySignupPage />} />
         <Route path="/auth/google" element={<GoogleSigninPage />} />
