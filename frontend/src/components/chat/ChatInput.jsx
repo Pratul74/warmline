@@ -1,11 +1,10 @@
 // The message box. Enter sends, Shift+Enter adds a new line (and Enter while an input method
 // is still composing a character, e.g. Japanese, does not send). A counter appears near the
 // 2000-character limit.
-import { SendHorizontal } from "lucide-react";
 import { useState } from "react";
 import { MAX_MESSAGE_LENGTH } from "@/api/publicChat";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { ChatSendButton } from "./ChatSendButton";
 
 export function ChatInput({ onSend, disabled }) {
   const [draft, setDraft] = useState("");
@@ -39,15 +38,7 @@ export function ChatInput({ onSend, disabled }) {
           </p>
         )}
       </div>
-      <Button
-        type="submit"
-        size="icon"
-        className="size-11 rounded-full"
-        disabled={disabled || !draft.trim()}
-      >
-        <SendHorizontal aria-hidden="true" />
-        <span className="sr-only">Send</span>
-      </Button>
+      <ChatSendButton disabled={disabled || !draft.trim()} />
     </form>
   );
 }

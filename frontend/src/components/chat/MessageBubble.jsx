@@ -13,7 +13,9 @@ export function MessageBubble({ message, onRetry, retryDisabled }) {
       <div
         className={cn(
           "max-w-[85%] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap sm:max-w-[75%]",
-          mine ? "rounded-br-md bg-secondary" : "rounded-bl-md border bg-card",
+          mine
+            ? "rounded-br-md bg-[var(--chat-visitor-background,var(--secondary))]"
+            : "rounded-bl-md border bg-card",
           message.failed && "border border-dashed border-destructive/60 bg-destructive-soft",
         )}
       >
