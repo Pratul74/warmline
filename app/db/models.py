@@ -130,6 +130,7 @@ class Integration(Base):
     public_id: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     greeting: Mapped[str | None] = mapped_column(Text, nullable=True)
+    primary_color: Mapped[str | None] = mapped_column(String(7), nullable=True)
     status: Mapped[IntegrationStatus] = mapped_column(
         enum_column(IntegrationStatus),
         nullable=False,
