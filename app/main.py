@@ -12,6 +12,7 @@ from app.api.faq_pdf import router as faq_pdf_router
 from app.api.google_auth import router as google_auth_router
 from app.api.integrations import router as integrations_router
 from app.api.public_chat import router as public_chat_router
+from app.api.slots import router as slots_router
 from app.core.config import get_settings
 from app.db.session import DB_ERRORS, get_session
 
@@ -30,7 +31,7 @@ def configure_cors(app: FastAPI, origins: list[str], *, google_signin: bool = Fa
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["Retry-After"],
         allow_credentials=google_signin,
@@ -45,6 +46,7 @@ app.include_router(faq_router)
 app.include_router(faq_pdf_router)
 app.include_router(integrations_router)
 app.include_router(public_chat_router)
+app.include_router(slots_router)
 
 @app.get("/")
 async def root():
