@@ -3,6 +3,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.core.config import WEBSITE_URL_MAX_LENGTH
+
 MAX_MESSAGE_CHARS = 2000
 
 
@@ -71,6 +73,11 @@ class IntegrationCreate(BaseModel):
     greeting: Annotated[str, StringConstraints(max_length=500)] | None = None
 
 
+PrimaryColor = Annotated[
+    str, StringConstraints(min_length=7, max_length=7, pattern=r"^#[0-9A-Fa-f]{6}$")
+]
+
+
 class IntegrationUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
@@ -78,6 +85,19 @@ class IntegrationUpdate(BaseModel):
     name: Annotated[str, StringConstraints(max_length=100)] | None = None
     greeting: Annotated[str, StringConstraints(max_length=500)] | None = None
     enabled: bool | None = None
+    primary_color: PrimaryColor | None = None
+
+
+class ColorSuggestionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=WEBSITE_URL_MAX_LENGTH)
+    ]
+
+
+class ColorSuggestionResponse(BaseModel):
+    primary_color: PrimaryColor | None
 
 
 class IntegrationResponse(BaseModel):
@@ -86,6 +106,7 @@ class IntegrationResponse(BaseModel):
     embed_url: str
     name: str
     greeting: str | None
+    primary_color: str | None
     status: str
     created_at: datetime
     disabled_at: datetime | None
@@ -112,6 +133,7 @@ class PublicProfileResponse(BaseModel):
     name: str
     greeting: str | None
     business_name: str
+    primary_color: str | None
 
 
 class FaqEntryResponse(BaseModel):
