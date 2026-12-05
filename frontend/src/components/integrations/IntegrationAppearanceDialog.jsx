@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChatHeader } from "@/components/chat/ChatHeader";
 import { ChatSendButton } from "@/components/chat/ChatSendButton";
 import { MessageBubble } from "@/components/chat/MessageBubble";
@@ -30,16 +30,19 @@ function AppearanceForm({ integration, businessName, onSave, onDone, onSuggest }
     color: integration.primary_color ?? null,
     hex: integration.primary_color ?? DEFAULT_PRIMARY_COLOR,
   }));
+  const draftRevision = useRef(0);
   const { color, hex, suggestion } = draft;
   const { submit, submitting, error } = useSubmit(onSave);
   const valid = normalizePrimaryColor(hex) !== null;
 
   function changeHex(value) {
+    draftRevision.current += 1;
     const normalized = normalizePrimaryColor(value);
     setDraft((current) => ({ ...current, hex: value, color: normalized ?? current.color }));
   }
 
   function reset() {
+    draftRevision.current += 1;
     setDraft(DEFAULT_DRAFT);
   }
 
@@ -53,6 +56,7 @@ function AppearanceForm({ integration, businessName, onSave, onDone, onSuggest }
   }
 
   function discardSuggestion() {
+    draftRevision.current += 1;
     setDraft((current) => ({ ...DEFAULT_DRAFT, ...current.previous }));
   }
 
@@ -67,6 +71,7 @@ function AppearanceForm({ integration, businessName, onSave, onDone, onSuggest }
     <>
       {onSuggest && (
         <WebsiteColorSuggestion
+          getDraftRevision={() => draftRevision.current}
           onSuggest={onSuggest}
           onSuggested={previewSuggestion}
           suggestion={suggestion}

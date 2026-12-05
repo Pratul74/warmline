@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { DEFAULT_PRIMARY_COLOR } from "@/components/chat/chatTheme";
 import { IntegrationAppearanceDialog } from "./IntegrationAppearanceDialog";
@@ -63,6 +63,36 @@ function scanWebsite() {
   });
   fireEvent.click(screen.getByRole("button", { name: "Scan website" }));
 }
+
+it.each([
+  [
+    "hex edit",
+    () => fireEvent.change(screen.getByLabelText("Hex color"), { target: { value: "#005aaa" } }),
+    "#005aaa",
+  ],
+  [
+    "color picker edit",
+    () => fireEvent.change(screen.getByLabelText("Color picker"), { target: { value: "#005aaa" } }),
+    "#005aaa",
+  ],
+  ["reset", () => fireEvent.click(screen.getByRole("button", { name: "Reset to default" })), null],
+])("keeps a newer %s when the website scan finishes", async (_name, edit, expected) => {
+  const scan = Promise.withResolvers();
+  const onSuggest = vi.fn().mockReturnValue(scan.promise);
+  const { hex, preview, onSave, onSaved } = openAppearance("#ffffff", onSuggest);
+  scanWebsite();
+  expect(onSuggest).toHaveBeenCalledOnce();
+  edit();
+
+  await act(async () => scan.resolve({ primary_color: "#7c3aed" }));
+
+  expect(hex.value).toBe(expected ?? DEFAULT_PRIMARY_COLOR);
+  expect(preview.style.getPropertyValue("--primary")).toBe(expected ?? "");
+  expect(screen.queryByText("Website suggested #7c3aed.")).toBeNull();
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Save appearance" }));
+  await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith({ primary_color: expected }));
+});
 
 it("previews a suggestion and discards it back to the preceding manual draft", async () => {
   const onSuggest = vi.fn().mockResolvedValue({ primary_color: "#7c3aed" });

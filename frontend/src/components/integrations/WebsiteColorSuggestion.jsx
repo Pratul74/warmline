@@ -6,7 +6,13 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useSubmit } from "@/hooks/useSubmit";
 
-export function WebsiteColorSuggestion({ onSuggest, onSuggested, suggestion, onDiscard }) {
+export function WebsiteColorSuggestion({
+  getDraftRevision,
+  onSuggest,
+  onSuggested,
+  suggestion,
+  onDiscard,
+}) {
   const [url, setUrl] = useState("");
   const [inconclusive, setInconclusive] = useState(false);
   const { submit, submitting, error } = useSubmit(onSuggest);
@@ -14,8 +20,9 @@ export function WebsiteColorSuggestion({ onSuggest, onSuggested, suggestion, onD
   async function scan(event) {
     event.preventDefault();
     setInconclusive(false);
+    const revisionAtStart = getDraftRevision();
     const { ok, result } = await submit(url.trim());
-    if (!ok) return;
+    if (!ok || revisionAtStart !== getDraftRevision()) return;
     const color = normalizePrimaryColor(result?.primary_color);
     if (color) onSuggested(color);
     else setInconclusive(true);
