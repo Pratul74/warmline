@@ -29,8 +29,8 @@ FROM nginxinc/nginx-unprivileged:1.28-alpine
 RUN rm -f /etc/nginx/conf.d/default.conf
 
 COPY deploy/nginx/00-http.conf /etc/nginx/conf.d/00-http.conf
-COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
-COPY deploy/nginx/site-http-only.conf deploy/nginx/site-https.conf /etc/nginx/warmline/
+COPY deploy/nginx/application.conf deploy/nginx/security-headers.conf /etc/nginx/snippets/
+COPY deploy/nginx/site-*.conf /etc/nginx/warmline/
 COPY --chmod=755 deploy/nginx/40-select-site.sh /docker-entrypoint.d/40-select-site.sh
 COPY --from=build /src/dist /usr/share/nginx/html
 
